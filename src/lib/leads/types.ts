@@ -1,0 +1,20 @@
+export type LeadCandidate = {
+  companyName: string;
+  domain: string;
+  sourceUrl: string;
+  snippet: string;
+  signalEvidence?: string;
+  email?: string | null;
+};
+
+export type SearchRequest = {
+  queries: string[];
+  location: string;
+  niche: string;
+  limit: number;
+};
+
+export interface LeadSearchProvider {
+  readonly name: string;
+  search(req: SearchRequest): Promise<LeadCandidate[]>;
+}

@@ -1,0 +1,305 @@
+import { IntentCategory } from "@/lib/enums";
+import { env, resolveAiProviderName } from "@/lib/env";
+import { GeminiProvider } from "@/lib/ai/gemini-provider";
+import { MockAIProvider } from "@/lib/ai/mock-provider";
+import { getAiUsageToday } from "@/lib/ai/rate-limiter";
+import {
+  INTENT_CATEGORIES,
+  OPT_OUT_LINE,
+  type AIProvider,
+  type DraftLeadInput,
+  type DraftOutput,
+  type IcpExtraction,
+  type ProspectScoreInput,
+  type ReplyClassification,
+  type ScoreOutput,
+} from "@/lib/ai/types";
+import { enforceWordLimit, titleCase, truncate } from "@/lib/utils";
+
+let providerInstance: AIProvider | null = null;
+
+export function getAiProvider(): AIProvider {
+  if (providerInstance) return providerInstance;
+  const name = resolveAiProviderName();
+  providerInstance =
+    name === "gemini"
+      ? new GeminiProvider(env.geminiApiKey, env.geminiModel)
+      : new MockAIProvider();
+  return providerInstance;
+}
+
+const SYSTEM_BASE =
+  "You are an expert B2B lead-generation operator. You always answer with STRICT, valid JSON only — no prose, no markdown fences, no commentary.";
+
+function jsonShapeHint(shape: string): string {
+  return `\nRespond with JSON exactly in this shape:\n${shape}`;
+}
+
+// ── Stage 1: ICP extraction ───────────────────────────────────────────────────
+
+export async function extractIcp(input: {
+  businessName: string;
+  websiteText: string;
+  location?: string;
+  niche?: string;
+}): Promise<IcpExtraction> {
+  const provider = getAiProvider();
+  const prompt = `Analyze this business and design its outbound lead-generation strategy.
+
+BUSINESS: ${input.businessName}
+WEBSITE CONTENT (may be a founder description if scraping was unavailable):
+"""
+${truncate(input.websiteText, 6000)}
+"""
+TARGET LOCATION: ${input.location || "any"}
+TARGET NICHE: ${input.niche || "infer from the content"}
+
+Tasks:
+1. Summarize the offer in 1-2 sentences (offerSummary) and craft a crisp valueProposition.
+2. Define the Ideal Customer Profile (ICP): industries, typical company size, geographies, top 3-5 pain points, and 4-6 concrete BUYING SIGNALS that indicate a business is ready to buy now (e.g. "hiring for a role", "no website / outdated website", "bad recent reviews", "recently opened a location").
+3. Write 6-8 web search queries that surface businesses showing those buying signals, each including the target location. Queries must be specific enough for a search engine (e.g. "plumber Austin TX hiring office manager").${jsonShapeHint(`{"offerSummary":"...","valueProposition":"...","icp":{"industries":["..."],"companySize":"...","geographies":["..."],"painPoints":["..."],"buyingSignals":["..."]},"searchQueries":["...", "..."]}`)}`;
+
+  const res = await provider.generateJSON<IcpExtraction>({
+    task: "extract_icp",
+    system: SYSTEM_BASE,
+    prompt,
+    temperature: 0.5,
+    mockContext: {
+      businessName: input.businessName,
+      location: input.location,
+      niche: input.niche,
+    },
+  });
+
+  const d = res.data;
+  return {
+    offerSummary: d.offerSummary || `${input.businessName} helps customers grow.`,
+    valueProposition: d.valueProposition || "",
+    icp: {
+      industries: d.icp?.industries ?? [],
+      companySize: d.icp?.companySize ?? "",
+      geographies: d.icp?.geographies ?? (input.location ? [input.location] : []),
+      painPoints: d.icp?.painPoints ?? [],
+      buyingSignals: d.icp?.buyingSignals ?? [],
+    },
+    searchQueries: (d.searchQueries ?? []).filter((q) => typeof q === "string").slice(0, 10),
+  };
+}
+
+// ── Stage 1b: Batched prospect scoring (5-10 prospects per call) ─────────────
+
+export async function scoreProspects(input: {
+  icpSummary: string;
+  prospects: ProspectScoreInput[];
+  threshold: number;
+}): Promise<ScoreOutput[]> {
+  const provider = getAiProvider();
+  const shape = `{"results":[{"id":"<prospect id>","fitScore":<0-100 integer>,"qualified":<true|false>,"buyingSignal":"<the strongest concrete buying trigger observed>","reason":"<one sentence>"}]}`;
+
+  const prompt = `Score each prospect 0-100 against this Ideal Customer Profile, and decide if they are qualified to receive outreach (qualified = fitScore >= ${input.threshold}).
+
+ICP / OFFER:
+"""
+${truncate(input.icpSummary, 2500)}
+"""
+
+PROSPECTS (JSON):
+${JSON.stringify(
+  input.prospects.map((p) => ({
+    id: p.id,
+    companyName: p.companyName,
+    domain: p.domain,
+    snippet: truncate(p.snippet, 400),
+    observedSignal: p.signalEvidence ?? null,
+  })),
+  null,
+  1,
+)}
+
+Rules:
+- fitScore must reflect BOTH ICP fit AND strength of the buying signal.
+- buyingSignal must reference the concrete observed trigger (never generic fluff). If none observed, say "No clear buying signal observed".
+- qualified = fitScore >= ${input.threshold}.
+- Return one result per prospect, same ids.${jsonShapeHint(shape)}`;
+
+  const res = await provider.generateJSON<{ results: ScoreOutput[] }>({
+    task: "score_prospects",
+    system: SYSTEM_BASE,
+    prompt,
+    temperature: 0.2,
+    mockContext: { prospects: input.prospects, threshold: input.threshold },
+  });
+
+  const byId = new Map<string, ScoreOutput>();
+  for (const r of res.data.results ?? []) {
+    if (r && typeof r.id === "string") byId.set(r.id, r);
+  }
+  // Guarantee 1:1 alignment with inputs even if the model drops one.
+  return input.prospects.map((p, i) => {
+    const r = byId.get(p.id);
+    const fallback: ScoreOutput = {
+      id: p.id,
+      fitScore: 50,
+      qualified: false,
+      buyingSignal: p.signalEvidence ?? "No clear buying signal observed",
+      reason: "Model omitted this prospect; defaulted to unqualified.",
+    };
+    const out = r ?? fallback;
+    return {
+      ...out,
+      fitScore: Math.max(0, Math.min(100, Math.round(Number(out.fitScore) || 0))),
+      qualified: out.qualified === true,
+      buyingSignal: out.buyingSignal || fallback.buyingSignal,
+      reason: out.reason || "",
+      // preserve order
+      id: input.prospects[i].id,
+    };
+  });
+}
+
+// ── Stage 3: Short personalized outreach (<120 words, batched) ───────────────
+
+export async function draftEmails(input: {
+  offerSummary: string;
+  valueProposition?: string;
+  senderName?: string;
+  senderCompany?: string;
+  leads: DraftLeadInput[];
+}): Promise<DraftOutput[]> {
+  if (input.leads.length === 0) return [];
+  const provider = getAiProvider();
+  const shape = `{"results":[{"id":"<lead id>","subject":"<5-8 words>","body":"<plain text email, STRICTLY under 120 words>"}]}`;
+
+  const prompt = `Draft a short personalized cold email for EACH lead below.
+
+OUR OFFER: ${truncate(input.offerSummary, 600)}
+VALUE PROP: ${truncate(input.valueProposition ?? "", 300)}
+SENDER: ${input.senderName ?? "the founder"}${input.senderCompany ? ` at ${input.senderCompany}` : ""}
+
+LEADS (JSON):
+${JSON.stringify(
+  input.leads.map((l) => ({
+    id: l.id,
+    company: l.companyName,
+    name: l.contactName ?? null,
+    domain: l.domain ?? null,
+    buyingSignal: l.buyingSignal ?? null,
+  })),
+  null,
+  1,
+)}
+
+STRICT RULES for every email:
+1. UNDER 120 WORDS. Short means short.
+2. HOOK (first 1-2 lines): reference the lead's specific buying signal — never "I hope this finds you well" or similar filler.
+3. BODY: connect that trigger to our offer in 1-2 concrete sentences. No feature dumps.
+4. CTA: ONE low-friction question, e.g. "Worth a quick 5-minute chat this week?"
+5. Plain text only. No placeholders like [Name] — use the lead's actual first name, or "Hi there" if unknown. Sign off with the sender's first name.
+6. Do NOT add an unsubscribe line — the system appends it automatically.${jsonShapeHint(shape)}`;
+
+  const res = await provider.generateJSON<{ results: DraftOutput[] }>({
+    task: "draft_emails",
+    system: SYSTEM_BASE,
+    prompt,
+    temperature: 0.7,
+    mockContext: {
+      leads: input.leads,
+      offerSummary: input.offerSummary,
+      senderName: input.senderName,
+      senderCompany: input.senderCompany,
+    },
+  });
+
+  const byId = new Map<string, DraftOutput>();
+  for (const r of res.data.results ?? []) if (r?.id) byId.set(r.id, r);
+
+  return input.leads.map((lead) => {
+    const r = byId.get(lead.id);
+    let body = (r?.body ?? "").trim();
+    if (!body) {
+      body = `Hi ${lead.contactName ? lead.contactName.split(/\s+/)[0] : "there"},\n\n${input.offerSummary}\n\nWorth a quick 5-minute chat this week?`;
+    }
+    body = enforceWordLimit(body);
+    if (!/unsubscribe/i.test(body)) body += `\n\n${OPT_OUT_LINE}`;
+    return {
+      id: lead.id,
+      subject: (r?.subject ?? `Quick idea for ${lead.companyName}`).trim().slice(0, 120),
+      body,
+    };
+  });
+}
+
+// ── Stage 4: Reply intent classification ─────────────────────────────────────
+
+export async function classifyReply(input: {
+  outboundSubject: string;
+  outboundBody: string;
+  replyFrom: string;
+  replySubject: string;
+  replyText: string;
+  hint?: string;
+}): Promise<ReplyClassification> {
+  const provider = getAiProvider();
+  const prompt = `Classify this reply to a cold outreach email into exactly ONE category:
+${INTENT_CATEGORIES.map((c) => `- ${c}`).join("\n")}
+
+Definitions:
+- POSITIVE_INTEREST: wants info, pricing, or a meeting — any clear buying intent.
+- OBJECTION_OR_QUESTION: asks a question, hesitates, or raises a concern.
+- TIMING_LATER: explicitly "not now", asks to follow up later.
+- UNSUBSCRIBE_OPT_OUT: asks to stop being contacted (any wording).
+- BOUNCE_OR_OOO: automated delivery failure or out-of-office notice.
+
+ORIGINAL EMAIL:
+Subject: ${input.outboundSubject}
+Body:
+"""
+${truncate(input.outboundBody, 1200)}
+"""
+
+REPLY:
+From: ${input.replyFrom}
+Subject: ${input.replySubject}
+"""
+${truncate(input.replyText, 2000)}
+"""
+
+Also write: (a) a 1-2 sentence summary for the business owner, (b) a short human suggested reply (under 80 words) — for POSITIVE_INTEREST propose specific next steps; for UNSUBSCRIBE_OPT_OUT confirm removal, no selling.${jsonShapeHint(
+    `{"intentCategory":"<one of the categories>","summary":"...","suggestedReply":"..."}`,
+  )}`;
+
+  const res = await provider.generateJSON<ReplyClassification>({
+    task: "classify_reply",
+    system: SYSTEM_BASE,
+    prompt,
+    temperature: 0.2,
+    mockContext: {
+      replyText: input.replyText,
+      hint: input.hint,
+    },
+  });
+
+  const d = res.data;
+  const category = INTENT_CATEGORIES.includes(d.intentCategory)
+    ? d.intentCategory
+    : IntentCategory.UNKNOWN;
+  return {
+    intentCategory: category,
+    summary: d.summary || "Reply received and classified.",
+    suggestedReply: (d.suggestedReply ?? "").trim(),
+  };
+}
+
+// ── Convenience passthroughs ──────────────────────────────────────────────────
+
+export { getAiUsageToday, RateLimitExceededError } from "@/lib/ai/rate-limiter";
+export { INTENT_CATEGORIES, OPT_OUT_LINE } from "@/lib/ai/types";
+export type {
+  AIProvider,
+  DraftLeadInput,
+  DraftOutput,
+  IcpExtraction,
+  ProspectScoreInput,
+  ReplyClassification,
+  ScoreOutput,
+} from "@/lib/ai/types";

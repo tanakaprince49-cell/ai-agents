@@ -1,0 +1,261 @@
+import { CampaignStatus, LeadStatus } from "@/lib/enums";
+import { scoreProspects } from "@/lib/ai";
+import { env } from "@/lib/env";
+import { getLeadSearchProvider } from "@/lib/leads/provider";
+import { pickBestEmail, scrapeSite } from "@/lib/leads/scraper";
+import { runVerificationForLeads } from "@/lib/verify/verify";
+import { draftForLeads } from "@/lib/pipeline/outreach";
+import { db } from "@/lib/db";
+import type { Campaign } from "@prisma/client";
+import { checkAndRollQuotaPeriod, ensureSandboxMailbox, parseJsonField, remainingLeadQuota } from "@/lib/workspace";
+import { truncate } from "@/lib/utils";
+
+export type DiscoverySummary = {
+  provider: string;
+  candidatesFound: number;
+  duplicatesSkipped: number;
+  scored: number;
+  qualified: number;
+  verified: number;
+  drafted: number;
+  quotaRemaining: number;
+  notes: string[];
+};
+
+const MAX_PER_RUN = 10;
+const BATCH_SIZE = 8; // prospects per Gemini call (free-tier batching)
+
+/** Stage 1 pipeline: search → scrape → batch-score → verify → auto-draft. */
+export async function runDiscovery(
+  workspaceId: string,
+  campaignId?: string,
+): Promise<DiscoverySummary> {
+  const ws = await checkAndRollQuotaPeriod(workspaceId);
+  const campaign = campaignId
+    ? await db.campaign.findFirst({ where: { id: campaignId, workspaceId } })
+    : await db.campaign.findFirst({
+        where: { workspaceId, status: { in: [CampaignStatus.ACTIVE, CampaignStatus.DRAFT] } },
+        orderBy: { createdAt: "desc" },
+      });
+  if (!campaign) throw new Error("No campaign found — complete onboarding first.");
+  if (campaign.status === CampaignStatus.PAUSED) throw new Error("Campaign is paused.");
+
+  const notes: string[] = [];
+  const provider = getLeadSearchProvider();
+  const queries = parseJsonField<string[]>(campaign.searchQueries, []).slice(0, 8);
+  const quotaRemaining = remainingLeadQuota(ws);
+  const budget = Math.min(MAX_PER_RUN, quotaRemaining);
+
+  if (budget <= 0) {
+    return {
+      provider: provider.name,
+      candidatesFound: 0,
+      duplicatesSkipped: 0,
+      scored: 0,
+      qualified: 0,
+      verified: 0,
+      drafted: 0,
+      quotaRemaining: 0,
+      notes: [`Monthly lead quota reached (${ws.leadsUsedThisMonth}/${ws.monthlyLeadQuota}). Upgrade to STARTER_29 for more.`],
+    };
+  }
+
+  // 1. Search
+  const candidates = await provider.search({
+    queries: queries.length ? queries : [`${campaign.niche ?? ""} ${campaign.location ?? ""}`.trim()],
+    location: campaign.location ?? "",
+    niche: campaign.niche ?? "",
+    limit: budget,
+  });
+
+  // 2. Deduplicate by domain/email per workspace + suppression list
+  const [existing, suppressed] = await Promise.all([
+    db.lead.findMany({
+      where: { workspaceId },
+      select: { domain: true, email: true },
+    }),
+    db.suppressionEntry.findMany({ select: { email: true, domain: true } }),
+  ]);
+  const existingDomains = new Set(existing.map((l) => l.domain).filter(Boolean) as string[]);
+  const existingEmails = new Set(existing.map((l) => l.email).filter(Boolean) as string[]);
+  const suppressedEmails = new Set(suppressed.map((s) => s.email));
+  const suppressedDomains = new Set(suppressed.map((s) => s.domain).filter(Boolean) as string[]);
+
+  const fresh = candidates.filter((c) => {
+    if (existingDomains.has(c.domain)) return false;
+    if (c.email && existingEmails.has(c.email)) return false;
+    if (c.email && suppressedEmails.has(c.email)) return false;
+    if (suppressedDomains.has(c.domain)) return false;
+    return true;
+  });
+  const duplicatesSkipped = candidates.length - fresh.length;
+  const toProcess = fresh.slice(0, budget);
+
+  if (toProcess.length === 0) {
+    await db.campaign.update({ where: { id: campaign.id }, data: { lastDiscoveryAt: new Date() } });
+    return {
+      provider: provider.name,
+      candidatesFound: candidates.length,
+      duplicatesSkipped,
+      scored: 0,
+      qualified: 0,
+      verified: 0,
+      drafted: 0,
+      quotaRemaining,
+      notes: duplicatesSkipped > 0 ? [`${duplicatesSkipped} duplicates/suppressed skipped — all results already known.`] : ["No new candidates found this run."],
+    };
+  }
+
+  // 3. Scrape each candidate site for evidence + contact emails
+  const profiles = await Promise.all(
+    toProcess.map(async (c) => {
+      const profile = await scrapeSite(c.sourceUrl).catch(() => null);
+      return { candidate: c, profile };
+    }),
+  );
+
+  // 4. Batch-score prospects against the ICP (5–10 per Gemini call)
+  const icpSummary = buildIcpSummary(campaign);
+  const scored: {
+    candidate: (typeof toProcess)[number];
+    email: string | null;
+    signal: string;
+    fitScore: number;
+    reason: string;
+  }[] = [];
+
+  for (let i = 0; i < toProcess.length; i += BATCH_SIZE) {
+    const batch = toProcess.slice(i, i + BATCH_SIZE);
+    const results = await scoreProspects({
+      icpSummary,
+      threshold: env.qualifyThreshold,
+      prospects: batch.map((c) => ({
+        id: c.domain,
+        companyName: c.companyName,
+        domain: c.domain,
+        snippet: c.snippet,
+        signalEvidence: c.signalEvidence,
+      })),
+    });
+    const byId = new Map(results.map((r) => [r.id, r]));
+    for (const c of batch) {
+      const r = byId.get(c.domain);
+      if (!r) continue;
+      if (r.qualified && r.fitScore >= env.qualifyThreshold) {
+        const batchProfile = profiles.find((p) => p.candidate.domain === c.domain);
+        const scrapedEmail = batchProfile?.profile?.emails.length
+          ? pickBestEmail(batchProfile.profile.emails)
+          : null;
+        scored.push({
+          candidate: c,
+          email: c.email ?? scrapedEmail,
+          signal: truncate(r.buyingSignal || c.signalEvidence || "No clear buying signal observed", 200),
+          fitScore: r.fitScore,
+          reason: r.reason,
+        });
+      }
+    }
+  }
+
+  // 5. Save qualified leads
+  const createdIds: string[] = [];
+  for (const item of scored) {
+    const profile = profiles.find((p) => p.candidate.domain === item.candidate.domain)?.profile;
+    try {
+      const lead = await db.lead.create({
+        data: {
+          workspaceId,
+          campaignId: campaign.id,
+          companyName: item.candidate.companyName,
+          domain: item.candidate.domain,
+          email: item.email,
+          sourceUrl: item.candidate.sourceUrl,
+          buyingSignal: item.signal,
+          fitScore: item.fitScore,
+          status: LeadStatus.QUALIFIED,
+          rawContext: JSON.stringify({
+            snippet: item.candidate.snippet,
+            scoreReason: item.reason,
+            scraped: profile
+              ? {
+                  ok: profile.ok,
+                  title: profile.title,
+                  description: profile.description,
+                  headings: profile.headings.slice(0, 8),
+                  socialLinks: profile.socialLinks,
+                  triggerEvidence: profile.triggerEvidence,
+                  emailsFound: profile.emails,
+                }
+              : { ok: false, error: "scrape unavailable" },
+            discoveredAt: new Date().toISOString(),
+          }),
+        },
+      });
+      createdIds.push(lead.id);
+    } catch {
+      notes.push(`Skipped duplicate ${item.candidate.domain}`);
+    }
+  }
+
+  // 6. Verification gate (Stage 2)
+  const verification = createdIds.length
+    ? await runVerificationForLeads(workspaceId, createdIds)
+    : { verified: 0, risky: 0, invalid: 0, suppressed: 0 };
+
+  // 7. Auto-draft emails for verified leads (Stage 3 prep)
+  const draftable = await db.lead.findMany({
+    where: {
+      id: { in: createdIds },
+      workspaceId,
+      verificationStatus: { in: env.demoMode ? ["VALID", "RISKY"] : ["VALID"] },
+    },
+    take: 5,
+  });
+  let drafted = 0;
+  if (draftable.length > 0) {
+    const res = await draftForLeads(workspaceId, campaign.id, draftable.map((l) => l.id));
+    drafted = res.length;
+  }
+
+  await db.campaign.update({ where: { id: campaign.id }, data: { lastDiscoveryAt: new Date() } });
+  await db.workspace.update({
+    where: { id: workspaceId },
+    data: { leadsUsedThisMonth: ws.leadsUsedThisMonth + createdIds.length },
+  });
+  await ensureSandboxMailbox(workspaceId);
+
+  return {
+    provider: provider.name,
+    candidatesFound: candidates.length,
+    duplicatesSkipped,
+    scored: toProcess.length,
+    qualified: createdIds.length,
+    verified: verification.verified + verification.risky,
+    drafted,
+    quotaRemaining: Math.max(0, quotaRemaining - createdIds.length),
+    notes: notes.slice(0, 5),
+  };
+}
+
+export function buildIcpSummary(campaign: Campaign): string {
+  const icp = parseJsonField<{
+    industries?: string[];
+    companySize?: string;
+    geographies?: string[];
+    painPoints?: string[];
+    buyingSignals?: string[];
+  }>(campaign.icp, {});
+  return [
+    `Business: ${campaign.businessName}`,
+    `Offer: ${campaign.offerSummary}`,
+    campaign.valueProposition ? `Value proposition: ${campaign.valueProposition}` : "",
+    `Target location: ${campaign.location ?? "any"}`,
+    `Niche: ${campaign.niche ?? "any"}`,
+    icp.industries?.length ? `ICP industries: ${icp.industries.join(", ")}` : "",
+    icp.companySize ? `ICP size: ${icp.companySize}` : "",
+    icp.buyingSignals?.length ? `Buying signals to look for: ${icp.buyingSignals.join("; ")}` : "",
+    icp.painPoints?.length ? `Pain points we solve: ${icp.painPoints.join("; ")}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}

@@ -1,0 +1,62 @@
+import { extractIcp } from "@/lib/ai";
+import { apiError, ok, readJson } from "@/lib/api";
+import { scrapeSite } from "@/lib/leads/scraper";
+import { ensureDefaultWorkspace } from "@/lib/workspace";
+import { domainFromUrl } from "@/lib/utils";
+
+type Body = {
+  websiteUrl?: string;
+  offerDescription?: string;
+  location?: string;
+  niche?: string;
+};
+
+/** Step 1 of onboarding: scrape the owner's site and run AI ICP extraction. */
+export async function POST(req: Request) {
+  try {
+    await ensureDefaultWorkspace();
+    const body = await readJson<Body>(req);
+
+    let businessName = "";
+    let websiteText = (body.offerDescription ?? "").trim();
+    let scrapeOk = false;
+    let scrapeError: string | undefined;
+
+    if (body.websiteUrl) {
+      const profile = await scrapeSite(body.websiteUrl);
+      scrapeOk = profile.ok;
+      scrapeError = profile.error;
+      businessName = profile.businessName || domainFromUrl(body.websiteUrl);
+      if (profile.ok) {
+        websiteText = [
+          `Title: ${profile.title}`,
+          profile.description ? `Description: ${profile.description}` : "",
+          `Headings: ${profile.headings.join(" | ")}`,
+          `Content: ${profile.textExcerpt}`,
+        ]
+          .filter(Boolean)
+          .join("\n");
+      }
+    }
+
+    if (!websiteText) {
+      websiteText = "No website content available. Founder description: " + (body.offerDescription || "(none provided)");
+    }
+    if (!businessName) businessName = domainFromUrl(body.websiteUrl ?? "My Business") || "My Business";
+
+    const extraction = await extractIcp({
+      businessName,
+      websiteText,
+      location: body.location,
+      niche: body.niche,
+    });
+
+    return ok({
+      businessName,
+      scrape: { ok: scrapeOk, error: scrapeError ?? null },
+      extraction,
+    });
+  } catch (err) {
+    return apiError(err);
+  }
+}

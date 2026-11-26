@@ -1,0 +1,43 @@
+{
+  "name": "leadpulse-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Autonomous AI Lead Generation & Outreach SaaS — runs on the Gemini API free tier.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "prisma generate && next build",
+    "start": "next start",
+    "worker": "tsx src/worker/index.ts",
+    "db:push": "prisma db push",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:studio": "prisma studio",
+    "postinstall": "prisma generate",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@google/genai": "^1.16.0",
+    "@prisma/client": "^5.22.0",
+    "cheerio": "^1.0.0",
+    "dotenv": "^16.4.5",
+    "google-auth-library": "^9.14.2",
+    "imapflow": "^1.0.191",
+    "next": "^14.2.15",
+    "node-cron": "^3.0.3",
+    "nodemailer": "^6.9.16",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.16.11",
+    "@types/node-cron": "^3.0.11",
+    "@types/nodemailer": "^6.4.16",
+    "@types/react": "^18.3.11",
+    "@types/react-dom": "^18.3.1",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.47",
+    "prisma": "^5.22.0",
+    "tailwindcss": "^3.4.13",
+    "tsx": "^4.19.1",
+    "typescript": "^5.6.3"
+  }
+}
