@@ -9,7 +9,7 @@
 //   LeadStatus:          DISCOVERED | QUALIFIED | VERIFIED | QUEUED | CONTACTED
 //                        | REPLIED | HOT | SUPPRESSED | DISCARDED
 //   VerificationStatus:  PENDING | VALID | RISKY | INVALID | SUPPRESSED
-//   MailboxProvider:     GMAIL_API | SMTP | SANDBOX
+//   MailboxProvider:     GMAIL_API | SMTP
 //   MailboxStatus:       ACTIVE | PAUSED
 //   MessageDirection:    OUTBOUND | INBOUND
 //   MessageStatus:       DRAFT | PENDING_APPROVAL | QUEUED | SENT | FAILED | CANCELLED

@@ -16,12 +16,10 @@ function bool(key: string, def: boolean): boolean {
 
 export const env = {
   appUrl: str("APP_URL", "https://gdeck.org"),
-  demoMode: bool("DEMO_MODE", false),
 
-  // AI engine
-  aiProvider: str("AI_PROVIDER") as "" | "gemini" | "mock",
+  // AI engine (Gemini — production only)
   geminiApiKey: str("GEMINI_API_KEY"),
-  geminiModel: str("GEMINI_MODEL", "gemini-3.8-flash"),
+  geminiModel: str("GEMINI_MODEL", "gemini-flash-latest"),
   geminiRpmLimit: Math.max(1, num("GEMINI_RPM_LIMIT", 10)),
   geminiRpdLimit: Math.max(1, num("GEMINI_RPD_LIMIT", 1000)),
   qualifyThreshold: num("QUALIFY_THRESHOLD", 65),
@@ -83,12 +81,3 @@ export const env = {
   },
   workerIntervalMinutes: Math.max(1, num("WORKER_INTERVAL_MINUTES", 5)),
 };
-
-/** Resolve which AI provider to use. PRODUCTION: "gemini" is required — an
- *  empty GEMINI_API_KEY means AI calls fail loudly instead of silently
- *  degrading to the offline mock. Set AI_PROVIDER=mock explicitly for local
- *  development only. */
-export function resolveAiProviderName(): "gemini" | "mock" {
-  if (env.aiProvider === "mock") return "mock";
-  return "gemini";
-}

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db, dbEnvStatus } from "@/lib/db";
-import { env, resolveAiProviderName } from "@/lib/env";
+import { env } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
@@ -11,9 +11,9 @@ export async function GET() {
     return NextResponse.json({
       ok: true,
       service: "gdeck-ai",
-      demoMode: env.demoMode,
-      aiProvider: resolveAiProviderName(),
-      aiModel: resolveAiProviderName() === "gemini" ? env.geminiModel : "mock-1",
+      aiProvider: "gemini",
+      aiModel: env.geminiModel,
+      aiConfigured: Boolean(env.geminiApiKey),
       db: "connected",
       dbEnvVars: platformVars,
       time: new Date().toISOString(),

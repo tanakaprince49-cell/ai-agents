@@ -44,11 +44,9 @@ const MESSAGE_STATUS_LABEL: Record<string, string> = {
 
 export function LeadsClient({
   leads,
-  demoMode,
   provider,
 }: {
   leads: LeadRow[];
-  demoMode: boolean;
   provider: string;
 }) {
   const router = useRouter();
@@ -291,7 +289,7 @@ export function LeadsClient({
 
               {lead.verificationStatus !== "VALID" && lead.verificationReason ? (
                 <p className="border-t border-blue-100/80 px-5 py-2.5 text-[11px] text-slate-500">
-                  {lead.verificationStatus === "RISKY" && demoMode ? "Review note: " : "Verification: "}
+                  {"Verification: "}
                   {lead.verificationReason}
                 </p>
               ) : null}

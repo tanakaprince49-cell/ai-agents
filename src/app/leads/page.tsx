@@ -4,7 +4,6 @@ import AppShell from "@/components/app-shell";
 import { Badge, PageHeader } from "@/components/ui";
 import { getLeadsPageData } from "@/lib/queries";
 import { ensureDefaultWorkspace } from "@/lib/workspace";
-import { env } from "@/lib/env";
 import { leadSearchProviderName } from "@/lib/leads/provider";
 import { LeadsClient } from "@/components/leads-client";
 
@@ -74,7 +73,7 @@ export default async function LeadsPage({
         })}
       </div>
 
-      <LeadsClient leads={data.leads} demoMode={env.demoMode} provider={leadSearchProviderName()} />
+      <LeadsClient leads={data.leads} provider={leadSearchProviderName()} />
     </AppShell>
   );
 }

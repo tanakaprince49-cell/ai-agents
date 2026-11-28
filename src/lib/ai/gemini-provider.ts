@@ -13,7 +13,7 @@ const MAX_ATTEMPTS = 5;
  * configured model returns NOT_FOUND, the provider walks this list and pins
  * the first model that works for the lifetime of the process.
  */
-const MODEL_FALLBACKS = ["gemini-3.8-flash", "gemini-flash-latest", "gemini-2.5-flash"];
+const MODEL_FALLBACKS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash"];
 
 function isModelUnavailable(err: unknown): boolean {
   const text = `${(err as { message?: string })?.message ?? ""}`.toLowerCase();

@@ -1,7 +1,6 @@
 import { promises as dns } from "node:dns";
 import { VerificationStatus } from "@/lib/enums";
 import { db } from "@/lib/db";
-import { env } from "@/lib/env";
 
 const EMAIL_SYNTAX_RE = /^[a-zA-Z0-9](?:[a-zA-Z0-9._%+-]*[a-zA-Z0-9])?@[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)+$/;
 
@@ -64,10 +63,8 @@ export async function verifyEmail(input: {
   return { email, status: VerificationStatus.VALID, reason: "Syntax OK, not role/disposable, MX records present, not suppressed" };
 }
 
-/** In demo mode an unverifiable domain is marked RISKY (not invalid) so the
- *  full pipeline stays clickable end-to-end with sample domains. */
+/** Production: an unverifiable domain is simply invalid — it never enters the send queue. */
 function failOrRisky(email: string, reason: string): VerificationResult {
-  if (env.demoMode) return { email, status: VerificationStatus.RISKY, reason: `${reason} (demo mode: allowed through for testing)` };
   return { email, status: VerificationStatus.INVALID, reason };
 }
 

@@ -2,7 +2,7 @@ import AppShell from "@/components/app-shell";
 import { Badge, Meter, PageHeader } from "@/components/ui";
 import { getSettingsPageData } from "@/lib/queries";
 import { ensureDefaultWorkspace } from "@/lib/workspace";
-import { env, resolveAiProviderName } from "@/lib/env";
+import { env } from "@/lib/env";
 import { AlertChannelsForm, MailboxManager, PlanCard } from "@/components/settings-client";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,7 @@ export default async function SettingsPage({
 }) {
   const ws = await ensureDefaultWorkspace();
   const data = await getSettingsPageData(ws.id);
-  const provider = resolveAiProviderName();
+  const engineReady = Boolean(env.geminiApiKey);
 
   return (
     <AppShell active="settings">
@@ -28,11 +28,6 @@ export default async function SettingsPage({
           Starter plan activated — 500 verified prospects/month unlocked.
         </div>
       ) : null}
-      {searchParams?.checkout === "demo_upgrade" ? (
-        <div className="card mb-5 border-blue-200 bg-blue-50/80 px-5 py-3.5 text-sm font-medium text-blue-800">
-          Sandbox upgrade preview available below.
-        </div>
-      ) : null}
 
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="space-y-5">
@@ -42,11 +37,11 @@ export default async function SettingsPage({
               Engine Capacity
             </h2>
             <div className="mb-4 flex flex-wrap items-center gap-2 text-xs text-slate-600">
-              <Badge tone={provider === "gemini" ? "emerald" : "sky"}>
-                {provider === "gemini" ? "Live Engine" : "Sandbox Mode"}
+              <Badge tone={engineReady ? "emerald" : "rose"}>
+                {engineReady ? "Live Engine" : "Engine Offline"}
               </Badge>
               <span>
-                {provider === "gemini"
+                {engineReady
                   ? `${data.usage.rpmLimit}/min · ${data.usage.rpdLimit}/day rate protection`
                   : "Add GEMINI_API_KEY in environment variables to enable live reasoning"}
               </span>
@@ -57,7 +52,7 @@ export default async function SettingsPage({
               label="Requests used today"
             />
             <p className="mt-3 font-mono text-[11px] tabular-nums text-slate-500">
-              Model: Max ai · {data.usage.tokensToday.toLocaleString()} tokens today ·
+              Model: {env.geminiModel} · {data.usage.tokensToday.toLocaleString()} tokens today ·
               batched scoring &amp; automatic backoff
             </p>
           </div>
@@ -70,7 +65,6 @@ export default async function SettingsPage({
             quota={data.workspace.monthlyLeadQuota}
             used={data.workspace.leadsUsedThisMonth}
             stripeConfigured={data.envFlags.stripeConfigured}
-            demoMode={data.envFlags.demoMode}
           />
         </div>
       </div>
@@ -88,7 +82,6 @@ export default async function SettingsPage({
             ["STRIPE_SECRET_KEY", data.envFlags.stripeConfigured],
             ["APP_PASSWORD", data.envFlags.authEnabled],
             ["GOOGLE_CLIENT_ID", data.envFlags.googleAuthEnabled],
-            ["DEMO_MODE", data.envFlags.demoMode],
           ].map(([key, on]) => (
             <div
               key={key as string}

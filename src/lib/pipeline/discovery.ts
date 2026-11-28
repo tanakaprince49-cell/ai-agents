@@ -7,7 +7,7 @@ import { runVerificationForLeads } from "@/lib/verify/verify";
 import { draftForLeads } from "@/lib/pipeline/outreach";
 import { db } from "@/lib/db";
 import type { Campaign } from "@prisma/client";
-import { checkAndRollQuotaPeriod, ensureSandboxMailbox, parseJsonField, remainingLeadQuota } from "@/lib/workspace";
+import { checkAndRollQuotaPeriod, parseJsonField, remainingLeadQuota } from "@/lib/workspace";
 import { truncate } from "@/lib/utils";
 
 export type DiscoverySummary = {
@@ -207,7 +207,7 @@ export async function runDiscovery(
     where: {
       id: { in: createdIds },
       workspaceId,
-      verificationStatus: { in: env.demoMode ? ["VALID", "RISKY"] : ["VALID"] },
+      verificationStatus: "VALID",
     },
     take: 5,
   });
@@ -222,7 +222,6 @@ export async function runDiscovery(
     where: { id: workspaceId },
     data: { leadsUsedThisMonth: ws.leadsUsedThisMonth + createdIds.length },
   });
-  await ensureSandboxMailbox(workspaceId);
 
   return {
     provider: provider.name,

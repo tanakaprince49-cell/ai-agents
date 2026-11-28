@@ -61,7 +61,7 @@ async function runCycle() {
     const send = await processSendQueue(ws.id);
     if (send.attempted > 0 || send.skipped > 0) {
       console.log(
-        `[worker] send queue: ${send.sent} sent (${send.sandbox} sandbox), ${send.skipped} skipped, ${send.failed} failed, ${send.bounces} bounce(s)`,
+        `[worker] send queue: ${send.sent} sent, ${send.skipped} skipped, ${send.failed} failed, ${send.bounces} bounce(s)`,
       );
     }
 
@@ -70,7 +70,7 @@ async function runCycle() {
       where: {
         workspaceId: ws.id,
         status: "VERIFIED",
-        verificationStatus: { in: env.demoMode ? ["VALID", "RISKY"] : ["VALID"] },
+        verificationStatus: "VALID",
         messages: { none: {} },
       },
       take: 5,
@@ -113,7 +113,7 @@ async function runCycle() {
 }
 
 async function main() {
-  console.log(`gdeck worker starting (interval: every ${env.workerIntervalMinutes} min, demo mode: ${env.demoMode})`);
+  console.log(`gdeck worker starting (interval: every ${env.workerIntervalMinutes} min)`);
   cron.schedule(`*/${env.workerIntervalMinutes} * * * *`, runCycle);
 
   // Run one cycle immediately at startup

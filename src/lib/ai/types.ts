@@ -12,8 +12,6 @@ export type GenerateJSONRequest<T = unknown> = {
   prompt: string;
   temperature?: number;
   maxOutputTokens?: number;
-  /** Structured input used ONLY by the mock provider (deterministic offline mode). */
-  mockContext?: Record<string, unknown>;
   _type?: T;
 };
 

@@ -32,7 +32,7 @@ export function MailboxManager({ mailboxes }: { mailboxes: MailboxView[] }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [showAdd, setShowAdd] = useState(false);
-  const [provider, setProvider] = useState<"SANDBOX" | "GMAIL_API" | "SMTP">("SANDBOX");
+  const [provider, setProvider] = useState<"GMAIL_API" | "SMTP">("SMTP");
   const [label, setLabel] = useState("");
   const [email, setEmail] = useState("");
   const [dailyLimit, setDailyLimit] = useState(35);
@@ -116,7 +116,7 @@ export function MailboxManager({ mailboxes }: { mailboxes: MailboxView[] }) {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-xs font-semibold text-slate-900">{m.label}</p>
-                <Badge tone={m.provider === "SANDBOX" ? "sky" : "emerald"}>{m.provider}</Badge>
+                <Badge tone="emerald">{m.provider}</Badge>
                 <Badge tone={m.status === "ACTIVE" ? "emerald" : "amber"}>{m.status}</Badge>
                 {m.isPrimary ? <Badge tone="indigo">Primary</Badge> : null}
               </div>
@@ -172,9 +172,8 @@ export function MailboxManager({ mailboxes }: { mailboxes: MailboxView[] }) {
                 value={provider}
                 onChange={(e) => setProvider(e.target.value as typeof provider)}
               >
-                <option value="SANDBOX">Sandbox (no real emails sent)</option>
-                <option value="GMAIL_API">Gmail API (OAuth2)</option>
                 <option value="SMTP">SMTP / IMAP</option>
+                <option value="GMAIL_API">Gmail API (OAuth2)</option>
               </select>
             </div>
             <div>
@@ -425,13 +424,11 @@ export function PlanCard({
   quota,
   used,
   stripeConfigured,
-  demoMode,
 }: {
   planTier: string;
   quota: number;
   used: number;
   stripeConfigured: boolean;
-  demoMode: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -446,16 +443,6 @@ export function PlanCard({
       if (!res.ok || !json.ok) throw new Error(json.error ?? "Checkout failed");
       if (json.mode === "stripe" && json.url) {
         window.location.href = json.url;
-        return;
-      }
-      if (json.mode === "placeholder" && json.url) {
-        await fetch("/api/billing/webhook", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ demo: true }),
-        });
-        setNote("Starter plan activated — 500 verified prospects/month unlocked.");
-        router.refresh();
         return;
       }
       setNote(json.message ?? "Stripe billing is not configured yet.");
@@ -504,13 +491,7 @@ export function PlanCard({
             onClick={upgrade}
             disabled={busy}
           >
-            {busy
-              ? "Opening Checkout…"
-              : stripeConfigured
-                ? "Upgrade to Starter"
-                : demoMode
-                  ? "Activate Starter (Sandbox)"
-                  : "Upgrade to Starter"}
+            {busy ? "Opening Checkout…" : "Upgrade to Starter"}
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </div>

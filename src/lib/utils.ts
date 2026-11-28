@@ -6,16 +6,6 @@ export function randInt(min: number, max: number): number {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
-/** Deterministic 32-bit hash — used by the mock provider for stable output. */
-export function hashSeed(input: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < input.length; i++) {
-    h ^= input.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
-
 export function startOfLocalDay(now = new Date()): Date {
   const d = new Date(now);
   d.setHours(0, 0, 0, 0);

@@ -2,13 +2,10 @@ import type { Mailbox } from "@prisma/client";
 import { MailboxProvider } from "@/lib/enums";
 import { parseJsonField } from "@/lib/utils";
 import { decryptSecret } from "@/lib/crypto";
-import { env } from "@/lib/env";
 import type { MailboxConfig, MailTransport } from "@/lib/mail/types";
-import { SandboxTransport } from "@/lib/mail/sandbox-transport";
 import { GmailTransport, resolveGmailConfig } from "@/lib/mail/gmail-transport";
 import { SmtpTransport, resolveSmtpConfig } from "@/lib/mail/smtp-transport";
 
-const SANDBOX = new SandboxTransport();
 const GMAIL = new GmailTransport();
 const SMTP = new SmtpTransport();
 
@@ -19,7 +16,9 @@ export function transportForProvider(provider: string): MailTransport {
     case MailboxProvider.SMTP:
       return SMTP;
     default:
-      return SANDBOX;
+      throw new Error(
+        `Unknown mailbox provider "${provider}". Connect a Gmail API or SMTP mailbox in Settings.`,
+      );
   }
 }
 
@@ -51,10 +50,6 @@ export function withMailboxConfig<T extends { config?: unknown }>(req: T, mailbo
     return { ...req, config: resolveSmtpConfig(decryptMailboxConfig(mailbox.config)) };
   }
   return { ...req, config: {} };
-}
-
-export function defaultTransportName(): string {
-  return env.demoMode ? "sandbox" : "sandbox";
 }
 
 export type { MailboxConfig, MailTransport } from "@/lib/mail/types";

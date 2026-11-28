@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { getAiUsageToday } from "@/lib/ai/rate-limiter";
-import { ensureDefaultWorkspace, ensureSandboxMailbox } from "@/lib/workspace";
-import { env, resolveAiProviderName } from "@/lib/env";
+import { ensureDefaultWorkspace } from "@/lib/workspace";
+import { env } from "@/lib/env";
 import { authGateEnabled } from "@/lib/session";
 import { LiquidOrbBackdrop } from "@/components/motion-primitives";
 import { SidebarNav } from "@/components/sidebar-nav";
@@ -14,14 +14,13 @@ export default async function AppShell({
   children: React.ReactNode;
 }) {
   const ws = await ensureDefaultWorkspace();
-  await ensureSandboxMailbox(ws.id);
   const [openAlerts, usage] = await Promise.all([
     db.leadReplyAlert.count({ where: { workspaceId: ws.id, acknowledgedAt: null } }),
     getAiUsageToday(),
   ]);
-  const provider = resolveAiProviderName();
-  const providerLabel =
-    provider === "gemini" ? "Live engine · Max ai" : "Sandbox engine";
+  const providerLabel = env.geminiApiKey
+    ? `Live engine · ${env.geminiModel}`
+    : "Engine offline — add GEMINI_API_KEY";
 
   return (
     <div className="relative flex min-h-screen flex-col lg:flex-row">
@@ -33,7 +32,6 @@ export default async function AppShell({
         rpdLimit={usage.rpdLimit}
         rpmLimit={usage.rpmLimit}
         providerLabel={providerLabel}
-        demoMode={env.demoMode}
         showLogout={authGateEnabled()}
       />
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">

@@ -31,28 +31,16 @@ export function dbEnvStatus(): { name: string; set: boolean }[] {
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
+/** Production: if the database client cannot initialize, fail loudly — never
+ *  silently degrade to a no-op store that swallows reads and writes. */
 let prismaInstance: PrismaClient;
 try {
   prismaInstance = globalForPrisma.prisma ?? new PrismaClient();
 } catch (err) {
-  console.warn("[AI Studio] Database not connected — using mock", err);
-  const noOp = {
-    findMany: async () => [],
-    findFirst: async () => null,
-    findUnique: async () => null,
-    findUniqueOrThrow: async () => ({}),
-    create: async (d: { data?: unknown }) => d?.data ?? {},
-    update: async (d: { data?: unknown }) => d?.data ?? {},
-    updateMany: async () => ({ count: 0 }),
-    upsert: async (d: { create?: unknown }) => d?.create ?? {},
-    delete: async () => ({}),
-    deleteMany: async () => ({ count: 0 }),
-    count: async () => 0,
-    groupBy: async () => [],
-  };
-  prismaInstance = new Proxy({} as PrismaClient, {
-    get: (_, prop) => (prop === "$queryRaw" ? async () => [1] : noOp),
-  });
+  console.error("[db] PrismaClient failed to initialize:", err);
+  throw new Error(
+    "Database client could not start. Check DATABASE_URL and that `prisma generate` ran during the build.",
+  );
 }
 
 export const db = prismaInstance;

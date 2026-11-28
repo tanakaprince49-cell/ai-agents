@@ -1,7 +1,6 @@
 import { apiError, ok, readJson } from "@/lib/api";
 import { db } from "@/lib/db";
-import { transportForMailbox, withMailboxConfig } from "@/lib/mail";
-import { generateMessageId } from "@/lib/mail/mime";
+import { transportForMailbox } from "@/lib/mail";
 import { ensureDefaultWorkspace } from "@/lib/workspace";
 
 type Body = { action?: "test" | "pause" | "resume" | "delete" };
@@ -16,23 +15,6 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     switch (body.action) {
       case "test": {
         const transport = transportForMailbox(mailbox);
-        if (mailbox.provider === "SANDBOX") {
-          // send a sandbox probe message so it appears in the UI
-          await transport.send(
-            withMailboxConfig(
-              {
-                from: mailbox.email,
-                to: "preview@gdeck.org",
-                subject: "[Sandbox] Test send from gdeck",
-                text: "This sandbox email was never really sent — it only exists in the UI preview.",
-                messageId: generateMessageId("test"),
-                config: undefined,
-              },
-              mailbox,
-            ),
-          );
-          return ok({ test: { ok: true, message: "Sandbox probe written to the UI preview (nothing was sent)" } });
-        }
         if (transport.verify) {
           const result = await transport.verify();
           return ok({ test: result });

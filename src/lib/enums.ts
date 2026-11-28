@@ -48,7 +48,6 @@ export type VerificationStatus = (typeof VerificationStatus)[keyof typeof Verifi
 export const MailboxProvider = {
   GMAIL_API: "GMAIL_API",
   SMTP: "SMTP",
-  SANDBOX: "SANDBOX",
 } as const;
 export type MailboxProvider = (typeof MailboxProvider)[keyof typeof MailboxProvider];
 

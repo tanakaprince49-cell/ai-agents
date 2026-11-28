@@ -14,7 +14,7 @@ export async function pollWorkspaceInbox(workspaceId: string): Promise<PollResul
   const result: PollResult = { mailboxesPolled: 0, repliesFound: 0, matched: 0, errors: [] };
 
   const mailboxes = await db.mailbox.findMany({
-    where: { workspaceId, status: "ACTIVE", provider: { not: "SANDBOX" } },
+    where: { workspaceId, status: "ACTIVE" },
   });
 
   for (const mailbox of mailboxes) {

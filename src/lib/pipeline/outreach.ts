@@ -3,7 +3,6 @@ import { draftEmails } from "@/lib/ai";
 import { transportForProvider, withMailboxConfig } from "@/lib/mail";
 import { generateMessageId } from "@/lib/mail/mime";
 import { db } from "@/lib/db";
-import { env } from "@/lib/env";
 import {
   checkCanSendNow,
   getSafetyConfig,
@@ -116,7 +115,6 @@ export async function approveMessages(workspaceId: string, messageIds: string[])
 export type SendSummary = {
   attempted: number;
   sent: number;
-  sandbox: number;
   skipped: number;
   failed: number;
   bounces: number;
@@ -131,7 +129,6 @@ export async function processSendQueue(
   const summary: SendSummary = {
     attempted: 0,
     sent: 0,
-    sandbox: 0,
     skipped: 0,
     failed: 0,
     bounces: 0,
@@ -153,7 +150,7 @@ export async function processSendQueue(
   if (queuedRaw.length === 0) return summary;
 
   // Drafts may not have a mailbox assigned — route them through the first
-  // active mailbox (sandbox in Demo Mode), so nothing silently stalls.
+  // active mailbox so nothing silently stalls.
   const activeMailbox = await db.mailbox.findFirst({
     where: { workspaceId, status: "ACTIVE" },
     orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
@@ -172,10 +169,6 @@ export async function processSendQueue(
     }
   }
 
-  const hasSandboxMailbox = (await db.mailbox.findFirst({
-    where: { workspaceId, provider: "SANDBOX" },
-  })) != null;
-
   // Group by mailbox to respect per-mailbox caps and jitter.
   const byMailbox = new Map<string, typeof queued>();
   for (const m of queued) {
@@ -188,7 +181,6 @@ export async function processSendQueue(
   for (const [mailboxId, messages] of byMailbox) {
     const mailbox = messages[0].mailbox!;
     const cfg = getSafetyConfig(ws, mailbox);
-    const sandbox = mailbox.provider === "SANDBOX";
 
     for (const message of messages) {
       const lead = message.lead;
@@ -206,9 +198,7 @@ export async function processSendQueue(
         summary.skippedReasons["Campaign not active"] = (summary.skippedReasons["Campaign not active"] ?? 0) + 1;
         continue;
       }
-      const sendable =
-        lead.verificationStatus === "VALID" ||
-        (env.demoMode && lead.verificationStatus === "RISKY");
+      const sendable = lead.verificationStatus === "VALID";
       if (!sendable) {
         summary.skipped++;
         summary.skippedReasons[`Verification ${lead.verificationStatus}`] =
@@ -253,15 +243,14 @@ export async function processSendQueue(
             status: MessageStatus.SENT,
             sentAt: new Date(),
             threadId: result.threadId ?? null,
-            headers: JSON.stringify({ messageId: ourMessageId, sandbox: result.sandbox === true }),
+            headers: JSON.stringify({ messageId: ourMessageId }),
             error: null,
           },
         });
         await db.lead.update({ where: { id: lead.id }, data: { status: "CONTACTED" } });
         await registerSend(mailboxId);
         summary.sent++;
-        if (sandbox) summary.sandbox++;
-        await sleepJitter(cfg, sandbox);
+        await sleepJitter(cfg);
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : String(err);
         await db.outreachMessage.update({
@@ -284,9 +273,5 @@ export async function processSendQueue(
     }
   }
 
-  // Note: hasSandboxMailbox only indicates a sandbox mailbox exists; kept for logging.
-  if (hasSandboxMailbox && summary.sandbox > 0) {
-    console.log(`[outreach] sandbox send: ${summary.sandbox} email(s) written to the UI preview (no real emails).`);
-  }
   return summary;
 }

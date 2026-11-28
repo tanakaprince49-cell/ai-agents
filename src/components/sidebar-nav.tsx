@@ -50,7 +50,6 @@ export function SidebarNav({
   rpdLimit,
   rpmLimit,
   providerLabel,
-  demoMode,
   showLogout,
 }: {
   active: string;
@@ -59,7 +58,6 @@ export function SidebarNav({
   rpdLimit: number;
   rpmLimit: number;
   providerLabel: string;
-  demoMode: boolean;
   showLogout: boolean;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -154,11 +152,7 @@ export function SidebarNav({
         </div>
 
         <div className="rounded-xl border border-blue-100 bg-white/75 px-3 py-2 text-xs text-slate-700">
-          {demoMode ? (
-            <span>Sandbox mode — emails stay internal</span>
-          ) : (
-            <span>Live delivery — outbound sending active</span>
-          )}
+          <span>Live delivery — real outbound sending</span>
         </div>
 
         {showLogout ? (

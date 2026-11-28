@@ -168,9 +168,9 @@ export async function registerBounce(input: {
   }
 }
 
-/** Randomized human-like delay between sends (short in sandbox). */
-export async function sleepJitter(cfg: SafetyConfig, sandbox: boolean) {
-  const [min, max] = sandbox ? [0, 2] : [cfg.jitterMinSec, Math.max(cfg.jitterMinSec, cfg.jitterMaxSec)];
+/** Randomized human-like delay between sends. */
+export async function sleepJitter(cfg: SafetyConfig) {
+  const [min, max] = [cfg.jitterMinSec, Math.max(cfg.jitterMinSec, cfg.jitterMaxSec)];
   await sleep(randInt(min, max) * 1000);
 }
 

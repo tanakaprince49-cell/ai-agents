@@ -11,7 +11,7 @@ type Body = {
   niche?: string;
 };
 
-/** Step 1 of onboarding: scrape the owner's site and run AI ICP extraction. */
+/** Final onboarding step: scrape the owner's site and run AI ICP extraction. */
 export async function POST(req: Request) {
   try {
     await ensureDefaultWorkspace();

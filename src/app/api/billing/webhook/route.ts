@@ -6,8 +6,8 @@ import { db } from "@/lib/db";
 /**
  * Stripe webhook placeholder.
  * - Verifies the signature when STRIPE_WEBHOOK_SECRET is set.
- * - On checkout.session.completed (or a demo payload), upgrades the workspace
- *   to STARTER_29 and raises the monthly lead quota.
+ * - On checkout.session.completed, upgrades the workspace to STARTER_29 and
+ *   raises the monthly lead quota.
  */
 export async function POST(req: Request) {
   const raw = await req.text();
@@ -35,7 +35,6 @@ export async function POST(req: Request) {
   let event: {
     type?: string;
     data?: { object?: { customer?: string; subscription?: string; metadata?: { workspaceId?: string } } };
-    demo?: boolean;
     workspaceId?: string;
   };
   try {
@@ -45,7 +44,7 @@ export async function POST(req: Request) {
   }
 
   const isUpgrade =
-    event.demo === true || event.type === "checkout.session.completed" || event.type === "customer.subscription.created";
+    event.type === "checkout.session.completed" || event.type === "customer.subscription.created";
   if (!isUpgrade) {
     return NextResponse.json({ received: true, ignored: event.type ?? "unknown" });
   }

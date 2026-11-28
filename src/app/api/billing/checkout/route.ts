@@ -4,11 +4,10 @@ import { env } from "@/lib/env";
 import { ensureDefaultWorkspace } from "@/lib/workspace";
 
 /**
- * Stripe Checkout placeholder.
+ * Stripe Checkout.
  * - With STRIPE_SECRET_KEY + STRIPE_PRICE_ID set, creates a real Checkout session
  *   via the Stripe REST API.
- * - Without keys, returns a graceful placeholder: in Demo Mode the upgrade is
- *   simulated locally so the full flow is testable at $0 cost.
+ * - Without keys, returns a graceful message — billing is never simulated.
  */
 export async function POST() {
   try {
@@ -42,13 +41,11 @@ export async function POST() {
       return ok({ mode: "stripe", url: session.url });
     }
 
-    // Placeholder path
     return ok({
-      mode: "placeholder",
-      url: env.demoMode ? `${env.appUrl}/settings?checkout=demo_upgrade` : null,
-      message: env.demoMode
-        ? "Stripe not configured — Demo Mode will simulate the upgrade locally so you can test the flow."
-        : "Stripe not configured — add STRIPE_SECRET_KEY and STRIPE_PRICE_ID to enable real checkout.",
+      mode: "unconfigured",
+      url: null,
+      message:
+        "Stripe billing is not configured yet — add STRIPE_SECRET_KEY and STRIPE_PRICE_ID to enable checkout.",
     });
   } catch (err) {
     return apiError(err);

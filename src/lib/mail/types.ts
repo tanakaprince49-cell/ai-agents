@@ -39,7 +39,6 @@ export type SendRequest = {
 export type SendResult = {
   messageId: string;
   threadId?: string;
-  sandbox?: boolean;
 };
 
 export type InboundReply = {

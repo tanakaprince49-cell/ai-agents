@@ -1,7 +1,6 @@
 import { IntentCategory } from "@/lib/enums";
-import { env, resolveAiProviderName } from "@/lib/env";
+import { env } from "@/lib/env";
 import { GeminiProvider } from "@/lib/ai/gemini-provider";
-import { MockAIProvider } from "@/lib/ai/mock-provider";
 import { getAiUsageToday } from "@/lib/ai/rate-limiter";
 import {
   INTENT_CATEGORIES,
@@ -20,11 +19,12 @@ let providerInstance: AIProvider | null = null;
 
 export function getAiProvider(): AIProvider {
   if (providerInstance) return providerInstance;
-  const name = resolveAiProviderName();
-  providerInstance =
-    name === "gemini"
-      ? new GeminiProvider(env.geminiApiKey, env.geminiModel)
-      : new MockAIProvider();
+  if (!env.geminiApiKey) {
+    throw new Error(
+      "GEMINI_API_KEY is not configured. Add a free key from https://aistudio.google.com/apikey to your environment variables to enable the AI engine.",
+    );
+  }
+  providerInstance = new GeminiProvider(env.geminiApiKey, env.geminiModel);
   return providerInstance;
 }
 
@@ -64,11 +64,6 @@ Tasks:
     system: SYSTEM_BASE,
     prompt,
     temperature: 0.5,
-    mockContext: {
-      businessName: input.businessName,
-      location: input.location,
-      niche: input.niche,
-    },
   });
 
   const d = res.data;
@@ -127,7 +122,6 @@ Rules:
     system: SYSTEM_BASE,
     prompt,
     temperature: 0.2,
-    mockContext: { prospects: input.prospects, threshold: input.threshold },
   });
 
   const byId = new Map<string, ScoreOutput>();
@@ -202,12 +196,6 @@ STRICT RULES for every email:
     system: SYSTEM_BASE,
     prompt,
     temperature: 0.7,
-    mockContext: {
-      leads: input.leads,
-      offerSummary: input.offerSummary,
-      senderName: input.senderName,
-      senderCompany: input.senderCompany,
-    },
   });
 
   const byId = new Map<string, DraftOutput>();
@@ -273,10 +261,6 @@ Also write: (a) a 1-2 sentence summary for the business owner, (b) a short human
     system: SYSTEM_BASE,
     prompt,
     temperature: 0.2,
-    mockContext: {
-      replyText: input.replyText,
-      hint: input.hint,
-    },
   });
 
   const d = res.data;

@@ -5,7 +5,7 @@ import { env } from "@/lib/env";
 import { ensureDefaultWorkspace } from "@/lib/workspace";
 
 type Body = {
-  provider?: "GMAIL_API" | "SMTP" | "SANDBOX";
+  provider?: "GMAIL_API" | "SMTP";
   label?: string;
   email?: string;
   dailyLimit?: number;
@@ -47,8 +47,12 @@ export async function POST(req: Request) {
     const ws = await ensureDefaultWorkspace();
     const body = await readJson<Body>(req);
 
-    const provider = body.provider ?? "SANDBOX";
-    const email = body.email || (provider === "GMAIL_API" ? env.gmail.userEmail || "gmail-mailbox" : provider === "SMTP" ? env.smtp.user || env.smtp.from || "smtp-mailbox" : `sandbox-${Date.now()}@gdeck.org`);
+    const provider = body.provider ?? "SMTP";
+    const email =
+      body.email ||
+      (provider === "GMAIL_API"
+        ? env.gmail.userEmail || "gmail-mailbox"
+        : env.smtp.user || env.smtp.from || "smtp-mailbox");
 
     const mailbox = await db.mailbox.create({
       data: {

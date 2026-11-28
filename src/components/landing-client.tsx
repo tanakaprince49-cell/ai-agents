@@ -61,13 +61,7 @@ const WORKFLOW_TABS = [
   },
 ] as const;
 
-export function LandingClient({
-  demoMode,
-  providerName,
-}: {
-  demoMode: boolean;
-  providerName: string;
-}) {
+export function LandingClient({ modelName }: { modelName: string }) {
   const [activeTab, setActiveTab] = useState<(typeof WORKFLOW_TABS)[number]["id"]>("discover");
   const currentTab = WORKFLOW_TABS.find((t) => t.id === activeTab) ?? WORKFLOW_TABS[0];
 
@@ -126,23 +120,6 @@ export function LandingClient({
       </header>
 
       <main className="mx-auto max-w-6xl px-6 pb-20 pt-10 lg:pt-14">
-        {demoMode ? (
-          <motion.div
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, ease: EASE_LIQUID }}
-            className="glass-tint mb-8 flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-xs text-slate-700"
-          >
-            <span>
-              <strong className="font-semibold text-blue-800">Sandbox preview enabled</strong> — sample
-              prospects, safe local sending, and simulated buyer replies are active.
-            </span>
-            <Link href="/dashboard" className="font-semibold text-blue-700 hover:underline">
-              Explore workspace
-            </Link>
-          </motion.div>
-        ) : null}
-
         {/* Hero Section */}
         <section className="grid items-stretch gap-8 lg:grid-cols-12">
           <motion.div
@@ -304,7 +281,7 @@ export function LandingClient({
                 </p>
               </div>
               <p className="mt-6 border-t border-blue-100/80 pt-4 text-xs text-slate-500">
-                Supports Gmail OAuth, SMTP/IMAP, and Sandbox testing
+                Supports Gmail OAuth and SMTP/IMAP sending
               </p>
             </motion.div>
 
@@ -350,7 +327,7 @@ export function LandingClient({
               </div>
               <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-blue-100/80 pt-4">
                 <span className="text-xs text-slate-500">
-                  Engine status: {providerName === "gemini" ? "Live reasoning active" : "Sandbox mode"}
+                  Engine status: live reasoning · {modelName}
                 </span>
                 <Link
                   href="/alerts"

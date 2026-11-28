@@ -4,7 +4,7 @@
 
 Live at **https://gdeck.org** → *replace with your deployed URL — see Domain below*.
 
-> This is the **production** branch: demo mode is off by default, real discovery requires a Serper key, real AI requires a Gemini key, and a password gate protects the dashboard.
+> **Production-only build:** there is no demo mode, no mock providers, and no sample data. Real discovery requires a Serper key, the AI engine requires a Gemini key, and a password gate protects the dashboard.
 
 ---
 
@@ -13,7 +13,7 @@ Live at **https://gdeck.org** → *replace with your deployed URL — see Domain
 | Env var | Required | Purpose |
 |---|---|---|
 | `DATABASE_URL` | ✅ | Postgres (Neon) — auto-injected when the Neon integration is connected, or paste `POSTGRES_URL_NON_POOLING` |
-| `GEMINI_API_KEY` | ✅ | Free key: [aistudio.google.com/apikey](https://aistudio.google.com/apikey) — model `gemini-3.8-flash` (auto-fallback on 404) |
+| `GEMINI_API_KEY` | ✅ | Free key: [aistudio.google.com/apikey](https://aistudio.google.com/apikey) — model `gemini-flash-latest` (auto-fallback on 404) |
 | `SERPER_API_KEY` | ✅ | Free key (2,500 searches): [serper.dev](https://serper.dev) — powers real lead discovery |
 | `APP_PASSWORD` | ✅ | Dashboard login gate (any long random string) |
 | `APP_ENCRYPTION_KEY` | ✅ | AES-256-GCM key encrypting mailbox credentials (`openssl rand -hex 32`) |
@@ -23,7 +23,6 @@ Live at **https://gdeck.org** → *replace with your deployed URL — see Domain
 | `MAILBOX_DAILY_LIMIT` | ➖ | Per-mailbox daily cap (default `35`) |
 | `MAX_BOUNCE_RATE_PERCENT` | ➖ | Auto-pause threshold (default `2`) |
 | Alert channels | ➖ | `ALERT_EMAIL_TO`(+SMTP), `TELEGRAM_BOT_TOKEN`/`CHAT_ID`, `SLACK_WEBHOOK_URL`, `DISCORD_WEBHOOK_URL`, `GENERIC_WEBHOOK_URL` — or configure in Settings |
-| `DEMO_MODE` | ➖ | Leave **unset/false** in production. `true` enables mock providers + reply simulator for local dev |
 
 Create tables once: `DATABASE_URL="postgresql://…" npm run db:push:pg`
 
@@ -55,6 +54,7 @@ gdeck sends through whatever mailbox you add in **Settings → Sending mailboxes
 
 | Stage | What it does | Guardrails |
 |---|---|---|
+| **0. Onboarding** | 5-step questionnaire (business → offer → ideal customer → sending mode → review & launch) builds the campaign with an AI-extracted buyer profile and editable search queries | — |
 | **1. Discovery** | Serper search (6–8 AI-generated buying-signal queries) → cheerio scrape of each candidate site (emails, socials, trigger evidence) → **batch-scored 5–10 per Gemini call** → dedupe by domain/email → only qualified leads saved | monthly quota, dedupe, suppression list |
 | **2. Verification** | syntax → role/disposable filter → **DNS MX** lookup → suppression check | invalid/risky leads never enter the send queue |
 | **3. Outreach** | Gemini drafts **<120 words** (hook = exact scraped trigger, 1–2 sentence body, low-friction CTA, opt-out line) → Approval or Autopilot mode → Gmail API / SMTP / Sandbox transports | per-mailbox daily cap, business-hours window (timezone-aware), randomized jitter, **2% bounce auto-pause** |
@@ -75,10 +75,10 @@ gdeck sends through whatever mailbox you add in **Settings → Sending mailboxes
 
 ```bash
 npm install
-npm run db:push && npm run db:seed   # SQLite; seed bootstraps the workspace
+npm run db:push && npm run db:seed   # SQLite; seed bootstraps the workspace only
 npm run dev                           # http://localhost:3000
 ```
-Local dev utilities (off by default, opt in via `.env`): `AI_PROVIDER=mock`, `LEAD_SEARCH_PROVIDER=mock`, `DEMO_MODE=true` (adds sample data + reply simulator).
+Local development uses the same production code path — you need real `GEMINI_API_KEY` and `SERPER_API_KEY` keys (both free) for discovery and drafting. The seed never creates sample campaigns, leads, or mailboxes.
 
 ## 6. Domain (gdeck.org) → *update*
 

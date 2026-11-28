@@ -8,7 +8,7 @@ import { ensureDefaultWorkspace } from "@/lib/workspace";
 import { env } from "@/lib/env";
 import { leadSearchProviderName } from "@/lib/leads/provider";
 import { timeAgo } from "@/lib/utils";
-import { ProcessQueueButton, SimulateReplyButton } from "@/components/demo-actions";
+import { ProcessQueueButton } from "@/components/queue-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -32,12 +32,7 @@ export default async function DashboardPage() {
       <PageHeader
         title="Command Center"
         description="Track buyer discovery, verified outreach volume, and live prospect conversations across your campaigns."
-        actions={
-          <>
-            {env.demoMode ? <SimulateReplyButton /> : null}
-            <ProcessQueueButton />
-          </>
-        }
+        actions={<ProcessQueueButton />}
       />
 
       {stats.hotAlertsOpen > 0 ? (

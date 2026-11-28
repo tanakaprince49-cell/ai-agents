@@ -1,6 +1,5 @@
 import { MessageStatus, PlanTier } from "@/lib/enums";
 import { db } from "@/lib/db";
-import { env } from "@/lib/env";
 
 export type AlertChannels = {
   email?: { to: string };
@@ -60,40 +59,6 @@ export async function ensureDefaultWorkspace() {
     const created = await db.workspace.findFirst({ orderBy: { createdAt: "asc" } });
     if (created) return created;
     throw new Error("Could not create or find the default workspace");
-  }
-}
-
-/** Sandbox mailbox is a DEMO/dev utility — never auto-created in production.
- *  (You can still add one manually via Settings → Mailboxes for UI testing.) */
-export async function ensureSandboxMailbox(workspaceId: string) {
-  if (!env.demoMode) {
-    const existing = await db.mailbox.findFirst({
-      where: { workspaceId, provider: "SANDBOX" },
-    });
-    return existing; // null in production unless added manually
-  }
-  const existing = await db.mailbox.findFirst({
-    where: { workspaceId, provider: "SANDBOX" },
-  });
-  if (existing) return existing;
-  try {
-    return await db.mailbox.create({
-      data: {
-        workspaceId,
-        provider: "SANDBOX",
-        label: "Sandbox (no real emails)",
-        email: "sandbox@gdeck.org",
-        dailyLimit: env.mailboxDailyLimitDefault,
-        isPrimary: true,
-        status: "ACTIVE",
-      },
-    });
-  } catch {
-    const created = await db.mailbox.findFirst({
-      where: { workspaceId, provider: "SANDBOX" },
-    });
-    if (created) return created;
-    throw new Error("Could not create or find the sandbox mailbox");
   }
 }
 
