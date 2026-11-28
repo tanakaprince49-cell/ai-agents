@@ -185,11 +185,9 @@ export function OnboardingWizard({ demoMode }: { demoMode: boolean }) {
             </div>
           </div>
           <div className="flex items-center justify-between">
-            {demoMode ? (
-              <p className="text-[11px] text-amber-300/80">Demo Mode: the mock AI fills in a realistic example instantly.</p>
-            ) : (
-              <p className="text-[11px] text-slate-500">Uses 1 Gemini request to read your site and design the outbound strategy.</p>
-            )}
+            <p className="text-[11px] text-slate-500">
+              Uses 1 AI request — real Gemini when GEMINI_API_KEY is set, otherwise the offline Mock AI fills a realistic example.
+            </p>
             <button className="btn-primary" onClick={analyze} disabled={analyzing}>
               {analyzing ? "AI is analyzing…" : "Analyze with AI →"}
             </button>
