@@ -12,6 +12,9 @@ export type GenerateJSONRequest<T = unknown> = {
   prompt: string;
   temperature?: number;
   maxOutputTokens?: number;
+  /** Owning workspace — used for usage logging and the per-workspace daily
+   *  fair-share cap. Omit only for truly global/system work. */
+  workspaceId?: string | null;
   _type?: T;
 };
 

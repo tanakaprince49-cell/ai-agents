@@ -42,6 +42,7 @@ export async function draftForLeads(
       valueProposition: campaign.valueProposition ?? undefined,
       senderName: campaign.senderName ?? "Founder",
       senderCompany: campaign.senderCompany ?? ws.name,
+      workspaceId,
       leads: batch.map((l) => ({
         id: l.id,
         companyName: l.companyName,

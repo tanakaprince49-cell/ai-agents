@@ -32,6 +32,15 @@ export type WorkspaceSettings = {
     businessHoursEnd?: number;
   };
   profile?: UserProfile;
+  /** Last successful onboarding analysis, keyed by a hash of its inputs.
+   *  Retries/double-clicks with identical inputs are served from here
+   *  instead of burning another Gemini call. */
+  analysisCache?: {
+    hash: string;
+    businessName: string;
+    extraction: unknown;
+    createdAt: string;
+  };
 };
 
 /** Parse a JSON-serialized database string field (tolerant). */

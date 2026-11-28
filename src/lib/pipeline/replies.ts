@@ -101,6 +101,7 @@ export async function ingestInboundReply(
     replySubject: inbound.subject,
     replyText: inbound.text,
     hint: opts.hint,
+    workspaceId,
   });
 
   // 4. Automated actions

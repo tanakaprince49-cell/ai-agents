@@ -42,6 +42,7 @@ export async function extractIcp(input: {
   websiteText: string;
   location?: string;
   niche?: string;
+  workspaceId?: string | null;
 }): Promise<IcpExtraction> {
   const provider = getAiProvider();
   const prompt = `Analyze this business and design its outbound lead-generation strategy.
@@ -49,7 +50,7 @@ export async function extractIcp(input: {
 BUSINESS: ${input.businessName}
 WEBSITE CONTENT (may be a founder description if scraping was unavailable):
 """
-${truncate(input.websiteText, 3000)}
+${truncate(input.websiteText, 2400)}
 """
 TARGET LOCATION: ${input.location || "any"}
 TARGET NICHE: ${input.niche || "infer from the content"}
@@ -65,6 +66,7 @@ Tasks:
     prompt,
     temperature: 0.5,
     maxOutputTokens: 1400,
+    workspaceId: input.workspaceId,
   });
 
   const d = res.data;
@@ -88,6 +90,7 @@ export async function scoreProspects(input: {
   icpSummary: string;
   prospects: ProspectScoreInput[];
   threshold: number;
+  workspaceId?: string | null;
 }): Promise<ScoreOutput[]> {
   const provider = getAiProvider();
   const shape = `{"results":[{"id":"<prospect id>","fitScore":<0-100 integer>,"qualified":<true|false>,"buyingSignal":"<the strongest concrete buying trigger observed>","reason":"<one sentence>"}]}`;
@@ -96,7 +99,7 @@ export async function scoreProspects(input: {
 
 ICP / OFFER:
 """
-${truncate(input.icpSummary, 2500)}
+${truncate(input.icpSummary, 2000)}
 """
 
 PROSPECTS (JSON):
@@ -105,7 +108,7 @@ ${JSON.stringify(
     id: p.id,
     companyName: p.companyName,
     domain: p.domain,
-    snippet: truncate(p.snippet, 400),
+    snippet: truncate(p.snippet, 300),
     observedSignal: p.signalEvidence ?? null,
   })),
   null,
@@ -124,6 +127,7 @@ Rules:
     prompt,
     temperature: 0.2,
     maxOutputTokens: 1500,
+    workspaceId: input.workspaceId,
   });
 
   const byId = new Map<string, ScoreOutput>();
@@ -161,6 +165,7 @@ export async function draftEmails(input: {
   senderName?: string;
   senderCompany?: string;
   leads: DraftLeadInput[];
+  workspaceId?: string | null;
 }): Promise<DraftOutput[]> {
   if (input.leads.length === 0) return [];
   const provider = getAiProvider();
@@ -199,6 +204,7 @@ STRICT RULES for every email:
     prompt,
     temperature: 0.7,
     maxOutputTokens: 1800,
+    workspaceId: input.workspaceId,
   });
 
   const byId = new Map<string, DraftOutput>();
@@ -229,6 +235,7 @@ export async function classifyReply(input: {
   replySubject: string;
   replyText: string;
   hint?: string;
+  workspaceId?: string | null;
 }): Promise<ReplyClassification> {
   const provider = getAiProvider();
   const prompt = `Classify this reply to a cold outreach email into exactly ONE category:
@@ -245,14 +252,14 @@ ORIGINAL EMAIL:
 Subject: ${input.outboundSubject}
 Body:
 """
-${truncate(input.outboundBody, 1200)}
+${truncate(input.outboundBody, 900)}
 """
 
 REPLY:
 From: ${input.replyFrom}
 Subject: ${input.replySubject}
 """
-${truncate(input.replyText, 2000)}
+${truncate(input.replyText, 1500)}
 """
 
 Also write: (a) a 1-2 sentence summary for the business owner, (b) a short human suggested reply (under 80 words) — for POSITIVE_INTEREST propose specific next steps; for UNSUBSCRIBE_OPT_OUT confirm removal, no selling.${jsonShapeHint(
@@ -265,6 +272,7 @@ Also write: (a) a 1-2 sentence summary for the business owner, (b) a short human
     prompt,
     temperature: 0.2,
     maxOutputTokens: 700,
+    workspaceId: input.workspaceId,
   });
 
   const d = res.data;
@@ -280,7 +288,12 @@ Also write: (a) a 1-2 sentence summary for the business owner, (b) a short human
 
 // ── Convenience passthroughs ──────────────────────────────────────────────────
 
-export { getAiUsageToday, RateLimitExceededError } from "@/lib/ai/rate-limiter";
+export {
+  getAiUsageToday,
+  getQuotaBlock,
+  QuotaExhaustedError,
+  RateLimitExceededError,
+} from "@/lib/ai/rate-limiter";
 export { INTENT_CATEGORIES, OPT_OUT_LINE } from "@/lib/ai/types";
 export type {
   AIProvider,

@@ -46,3 +46,33 @@ export function errorMessage(err: unknown): string {
   if (err instanceof Error) return err.message;
   return String(err);
 }
+
+/** True when Google rejected the call because the DAILY free-tier quota is
+ *  exhausted (as opposed to the per-minute bucket). Daily exhaustion lasts
+ *  for hours — retrying is pure waste, so callers must fail fast instead. */
+export function isDailyQuotaError(err: unknown): boolean {
+  const text = `${(err as { message?: string })?.message ?? ""}`.toLowerCase();
+  return (
+    text.includes("per_day") ||
+    text.includes("perday") ||
+    text.includes("per day") ||
+    text.includes("daily") ||
+    text.includes("free_tier_requests")
+  );
+}
+
+/** Best-effort extraction of Google's "retry in …" hint, in ms (capped 24h). */
+export function parseRetryAfterMs(err: unknown): number | null {
+  const text = `${(err as { message?: string })?.message ?? ""}`;
+  // Structured RetryInfo: "retryDelay":"47434s"
+  const retryDelay = text.match(/"retryDelay"\s*:\s*"([\d.]+)s"/i);
+  if (retryDelay) return Math.min(Math.ceil(Number(retryDelay[1]) * 1000), 24 * 3_600_000);
+  // Prose form: "Please retry in 13h10m34.169058264s"
+  const prose = text.match(/retry in\s+(?:(\d+)h)?(?:(\d+)m)?(?:([\d.]+)s)?/i);
+  if (prose && (prose[1] || prose[2] || prose[3])) {
+    const ms =
+      (Number(prose[1] || 0) * 3600 + Number(prose[2] || 0) * 60 + Number(prose[3] || 0)) * 1000;
+    return Math.min(Math.ceil(ms), 24 * 3_600_000);
+  }
+  return null;
+}

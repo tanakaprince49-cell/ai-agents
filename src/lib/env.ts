@@ -21,7 +21,13 @@ export const env = {
   geminiApiKey: str("GEMINI_API_KEY"),
   geminiModel: str("GEMINI_MODEL", "gemini-flash-latest"),
   geminiRpmLimit: Math.max(1, num("GEMINI_RPM_LIMIT", 10)),
-  geminiRpdLimit: Math.max(1, num("GEMINI_RPD_LIMIT", 1000)),
+  // Matches the REAL free-tier daily quota (observed: 20 req/day). Raise via
+  // env only after upgrading the Google AI Studio plan — guessing high here
+  // is how tokens get wasted hammering a wall.
+  geminiRpdLimit: Math.max(1, num("GEMINI_RPD_LIMIT", 20)),
+  // Fair-share cap so one workspace can't eat the whole project's daily
+  // quota (the Gemini key is shared across all workspaces).
+  geminiWorkspaceDailyCap: Math.max(1, num("GEMINI_WORKSPACE_DAILY_CAP", 8)),
   qualifyThreshold: num("QUALIFY_THRESHOLD", 65),
 
   // Lead discovery

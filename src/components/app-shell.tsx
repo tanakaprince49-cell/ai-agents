@@ -32,6 +32,7 @@ export default async function AppShell({
         requestsToday={usage.requestsToday}
         rpdLimit={usage.rpdLimit}
         rpmLimit={usage.rpmLimit}
+        quotaResetAt={usage.quotaResetAt}
         providerLabel={providerLabel}
         profileName={profile.name ?? ""}
         profileImage={profile.image ?? ""}

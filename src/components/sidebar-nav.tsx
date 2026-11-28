@@ -49,6 +49,7 @@ export function SidebarNav({
   requestsToday,
   rpdLimit,
   rpmLimit,
+  quotaResetAt,
   providerLabel,
   profileName,
   profileImage,
@@ -59,6 +60,7 @@ export function SidebarNav({
   requestsToday: number;
   rpdLimit: number;
   rpmLimit: number;
+  quotaResetAt?: string | null;
   providerLabel: string;
   profileName?: string;
   profileImage?: string;
@@ -153,6 +155,11 @@ export function SidebarNav({
           <p className="mt-2 text-[11px] text-slate-500">
             {providerLabel} · {rpmLimit}/min limit
           </p>
+          {quotaResetAt ? (
+            <p className="mt-1.5 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-700">
+              Engine paused — resumes {quotaResetAt.slice(11, 16)} UTC
+            </p>
+          ) : null}
         </div>
 
         {profileName || profileImage ? (

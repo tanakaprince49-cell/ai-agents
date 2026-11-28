@@ -135,14 +135,19 @@ export function OnboardingWizard() {
       } catch (err) {
         lastError = err;
         const msg = err instanceof Error ? err.message : "";
+        // Daily quota exhausted — retrying burns tokens for nothing. The
+        // server message already carries the reset time; show it and stop.
+        if (/quota|resumes at|resets at|daily/i.test(msg)) break;
         if (attempt === 1) break;
-        if (/capacity/i.test(msg)) {
-          // Our rate-limit bucket is full — wait for the minute window to roll.
-          await new Promise((r) => setTimeout(r, 15_000));
+        if (/capacity|rate-limiting/i.test(msg)) {
+          // Per-minute bucket is full — wait for the minute window to roll.
+          await new Promise((r) => setTimeout(r, 20_000));
         } else if (/timed out|504|busy|Network error/i.test(msg)) {
-          await new Promise((r) => setTimeout(r, 3000));
+          // Safe retry: if the first attempt actually succeeded server-side,
+          // this one is served from the analysis cache — zero tokens spent.
+          await new Promise((r) => setTimeout(r, 3_000));
         } else {
-          break; // permanent error (bad key, etc.) — show it immediately
+          break; // permanent error (bad key, invalid input) — show it now
         }
       }
     }

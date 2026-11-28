@@ -12,6 +12,27 @@ export function startOfLocalDay(now = new Date()): Date {
   return d;
 }
 
+/** Google resets free-tier Gemini DAILY quotas at midnight Pacific Time —
+ *  so daily accounting must use the Pacific day boundary, not server-local
+ *  or UTC midnight, or the app thinks it has budget Google already spent. */
+export function startOfPacificDay(now = new Date()): Date {
+  const pt = new Date(now.toLocaleString("en-US", { timeZone: "America/Los_Angeles" }));
+  const utc = new Date(now.toLocaleString("en-US", { timeZone: "UTC" }));
+  const offsetMs = pt.getTime() - utc.getTime(); // PT offset from UTC (negative)
+  const ptMidnightUtcMs = Date.UTC(pt.getFullYear(), pt.getMonth(), pt.getDate()) - offsetMs;
+  return new Date(ptMidnightUtcMs);
+}
+
+/** The next Pacific-day rollover after `now` — when the daily quota resets. */
+export function nextPacificMidnight(now = new Date()): Date {
+  return new Date(startOfPacificDay(now).getTime() + 24 * 60 * 60 * 1000);
+}
+
+/** "08:00 UTC" — short human label for quota reset times. */
+export function utcTimeHM(d: Date): string {
+  return `${d.toISOString().slice(11, 16)} UTC`;
+}
+
 /** Parse a JSON-serialized string field from the database (tolerant). */
 export function parseJsonField<T>(value: unknown, fallback: T): T {
   if (value === null || value === undefined) return fallback;

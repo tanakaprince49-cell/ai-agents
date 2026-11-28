@@ -1,16 +1,40 @@
 import { GoogleGenAI } from "@google/genai";
-import { acquireAiSlot } from "@/lib/ai/rate-limiter";
+import {
+  acquireAiSlot,
+  QuotaExhaustedError,
+  RateLimitExceededError,
+  tripQuotaCircuit,
+} from "@/lib/ai/rate-limiter";
 import { logAiUsage } from "@/lib/ai/usage";
-import { errorMessage, isRateLimitError, parseJsonLoose } from "@/lib/ai/parse";
+import {
+  errorMessage,
+  isDailyQuotaError,
+  isRateLimitError,
+  parseJsonLoose,
+  parseRetryAfterMs,
+} from "@/lib/ai/parse";
 import type { AIProvider, GenerateJSONRequest, GenerateJSONResult } from "@/lib/ai/types";
-import { estimateTokens, sleep } from "@/lib/utils";
+import { estimateTokens, nextPacificMidnight, sleep, utcTimeHM } from "@/lib/utils";
 
-const MAX_ATTEMPTS = 3;
-/** A single Gemini API call may never exceed this — an unbounded SDK call is
- *  what turns a slow Google response into a Vercel 504. 45s still fits inside
- *  the 60s route budget (≤10s parallel scrape + ≤5s limiter wait + this call)
- *  while absorbing free-tier queueing on Google's side. */
-const CALL_TIMEOUT_MS = 30_000;
+/**
+ * TOKEN CONSERVATION CONTRACT (free tier = ~20 requests/day per API key):
+ *
+ * 1. MAX_PROMPT_CHARS is a hard input ceiling — oversized prompts are refused
+ *    BEFORE any API call. Every internal call site truncates first, so hitting
+ *    this means a bug; failing fast beats silently burning tokens.
+ * 2. MAX_BILLABLE_ATTEMPTS = 2 — one try + one retry. Every attempt consumes
+ *    daily quota, so the old 6-attempt loop could vaporize 30% of a day's
+ *    budget on a single click.
+ * 3. A DAILY-quota 429 trips the circuit breaker and is never retried.
+ * 4. Our own limiter rejections are rethrown unlogged — they never reached
+ *    Google, so they must not count against the budget.
+ */
+const MAX_BILLABLE_ATTEMPTS = 2;
+const MAX_PROMPT_CHARS = 12_000;
+/** Shrinking per-attempt timeouts keep the worst case inside the 60s
+ *  serverless budget: 5s acquire + 22s call + 4s backoff + 2s acquire + 16s
+ *  retry = 49s, leaving room for the ≤10s parallel scrape. */
+const PER_ATTEMPT_TIMEOUT_MS = [22_000, 16_000];
 
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   return Promise.race([
@@ -40,11 +64,6 @@ function isModelUnavailable(err: unknown): boolean {
   );
 }
 
-/**
- * Gemini provider built on the official @google/genai SDK, tuned for the
- * FREE TIER: every call goes through the shared rate limiter, and HTTP 429 /
- * RESOURCE_EXHAUSTED responses are retried with exponential backoff.
- */
 export class GeminiProvider implements AIProvider {
   readonly name = "gemini";
   private client: GoogleGenAI;
@@ -60,16 +79,31 @@ export class GeminiProvider implements AIProvider {
   }
 
   async generateJSON<T>(req: GenerateJSONRequest): Promise<GenerateJSONResult<T>> {
+    if (!req.prompt || !req.prompt.trim()) {
+      throw new Error("AI input guard: empty prompt — refusing to call Google.");
+    }
+    if (req.prompt.length > MAX_PROMPT_CHARS) {
+      throw new Error(
+        `AI input guard: prompt is ${req.prompt.length} chars (limit ${MAX_PROMPT_CHARS}). Input was rejected before any API call, so no quota was spent.`,
+      );
+    }
+
     const started = Date.now();
     let lastError: unknown;
     const candidates = this.modelCandidates();
     let candidateIndex = 0;
-    const totalAttempts = MAX_ATTEMPTS + candidates.length;
+    let billableAttempts = 0;
 
-    for (let attempt = 0; attempt < totalAttempts; attempt++) {
+    for (;;) {
       const model = candidates[candidateIndex];
       try {
-        await acquireAiSlot();
+        // First attempt may wait up to 5s for a per-minute slot; the retry
+        // gets only 2s so the pair stays inside the serverless budget.
+        await acquireAiSlot(billableAttempts === 0 ? 5_000 : 2_000, req.workspaceId);
+        billableAttempts++;
+        const timeout =
+          PER_ATTEMPT_TIMEOUT_MS[Math.min(billableAttempts - 1, PER_ATTEMPT_TIMEOUT_MS.length - 1)];
+
         const response = await withTimeout(
           this.client.models.generateContent({
             model,
@@ -81,7 +115,7 @@ export class GeminiProvider implements AIProvider {
               maxOutputTokens: req.maxOutputTokens ?? 2048,
             },
           }),
-          CALL_TIMEOUT_MS,
+          timeout,
           "Gemini request",
         );
 
@@ -110,33 +144,61 @@ export class GeminiProvider implements AIProvider {
           tokensEstimate: tokens,
           status: "OK",
           latencyMs: Date.now() - started,
+          workspaceId: req.workspaceId ?? null,
         });
 
         return { data, model, tokensUsed: tokens };
       } catch (err) {
         lastError = err;
+
+        // Our own budget guards fired BEFORE any Google request — rethrow
+        // untouched (never retried, never logged as usage: nothing was spent).
+        if (err instanceof RateLimitExceededError) throw err;
+
         const modelGone = isModelUnavailable(err) && candidateIndex < candidates.length - 1;
         await logAiUsage({
           model,
           operation: req.task,
           tokensEstimate: 0,
-          status: modelGone ? "ERROR" : isRateLimitError(err) ? "RATE_LIMITED" : "ERROR",
-          error: errorMessage(err),
+          status: isRateLimitError(err) ? "RATE_LIMITED" : "ERROR",
+          error: errorMessage(err).slice(0, 500),
           latencyMs: Date.now() - started,
+          workspaceId: req.workspaceId ?? null,
         });
+
         if (modelGone) {
           candidateIndex++;
-          continue; // try the next model in the chain immediately
+          continue; // 404s don't consume generation quota — try the next model
         }
-        const rateLimited = isRateLimitError(err);
-        if (!rateLimited || attempt >= totalAttempts - 1) break;
-        // Exponential backoff capped at 4s so requests stay within the
-        // serverless function budget instead of dying on a gateway timeout.
-        await sleep(Math.min(2 ** (attempt + 1) * 1000, 4_000) + Math.random() * 800);
+
+        // DAILY quota exhausted on Google's side: trip the circuit so every
+        // later call fails fast, and surface a clean reset-time message
+        // instead of Google's raw JSON blob.
+        if (isDailyQuotaError(err)) {
+          const retryMs = parseRetryAfterMs(err);
+          const until = retryMs ? new Date(Date.now() + retryMs) : nextPacificMidnight();
+          await tripQuotaCircuit(until, "google_daily_quota");
+          throw new QuotaExhaustedError(
+            `Google's daily free-tier quota is exhausted — the engine resumes at ${utcTimeHM(until)}. Nothing further will be sent until then, so no tokens are wasted. Your campaigns pick up automatically after the reset.`,
+            until,
+          );
+        }
+
+        // Transient errors (per-minute 429, timeout, empty/non-JSON output):
+        // ONE retry max — every attempt burns daily quota.
+        if (billableAttempts < MAX_BILLABLE_ATTEMPTS) {
+          await sleep(Math.min(2 ** billableAttempts * 1000, 4_000) + Math.random() * 600);
+          continue;
+        }
+        break;
       }
     }
-    throw lastError instanceof Error
-      ? lastError
-      : new Error(String(lastError));
+
+    if (isRateLimitError(lastError)) {
+      throw new RateLimitExceededError(
+        "Google's AI engine is rate-limiting requests right now — wait ~30 seconds and try again.",
+      );
+    }
+    throw lastError instanceof Error ? lastError : new Error(String(lastError));
   }
 }

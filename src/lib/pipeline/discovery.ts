@@ -129,6 +129,7 @@ export async function runDiscovery(
     const results = await scoreProspects({
       icpSummary,
       threshold: env.qualifyThreshold,
+      workspaceId,
       prospects: batch.map((c) => ({
         id: c.domain,
         companyName: c.companyName,
