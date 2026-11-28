@@ -50,6 +50,8 @@ export function SidebarNav({
   rpdLimit,
   rpmLimit,
   providerLabel,
+  profileName,
+  profileImage,
   showLogout,
 }: {
   active: string;
@@ -58,6 +60,8 @@ export function SidebarNav({
   rpdLimit: number;
   rpmLimit: number;
   providerLabel: string;
+  profileName?: string;
+  profileImage?: string;
   showLogout: boolean;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -150,6 +154,29 @@ export function SidebarNav({
             {providerLabel} · {rpmLimit}/min limit
           </p>
         </div>
+
+        {profileName || profileImage ? (
+          <Link
+            href="/settings"
+            className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 transition-colors hover:bg-white/80"
+          >
+            {profileImage ? (
+              <img
+                src={profileImage}
+                alt={profileName || "Profile"}
+                referrerPolicy="no-referrer"
+                className="h-7 w-7 rounded-lg border border-blue-100 object-cover"
+              />
+            ) : (
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-blue-100 bg-white text-xs font-bold text-blue-600">
+                {(profileName || "g").charAt(0).toUpperCase()}
+              </span>
+            )}
+            <span className="min-w-0 flex-1 truncate text-xs font-medium text-slate-700">
+              {profileName || "Your profile"}
+            </span>
+          </Link>
+        ) : null}
 
         {showLogout ? (
           <a

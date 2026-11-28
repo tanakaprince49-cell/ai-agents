@@ -229,7 +229,7 @@ export async function getAlertsPageData(workspaceId: string) {
 
 export async function getSettingsPageData(workspaceId: string) {
   const [workspace, mailboxes, usage] = await Promise.all([
-    db.workspace.findUniqueOrThrow({ where: { id: workspaceId } }),
+    db.workspace.findUniqueOrThrow({ where: { id: workspaceId }, include: { owner: true } }),
     db.mailbox.findMany({ where: { workspaceId }, orderBy: { createdAt: "asc" } }),
     getAiUsageToday(),
   ]);
@@ -249,6 +249,8 @@ export async function getSettingsPageData(workspaceId: string) {
       alertChannels: settings.alertChannels ?? {},
       safety: settings.safety ?? {},
     },
+    profile: settings.profile ?? {},
+    owner: { email: workspace.owner.email, name: workspace.owner.name },
     mailboxes: mailboxes.map((m) => ({
       id: m.id,
       provider: m.provider,

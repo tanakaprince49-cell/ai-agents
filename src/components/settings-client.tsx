@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Check, Plus, X } from "lucide-react";
+import { ArrowRight, Camera, Check, Plus, X } from "lucide-react";
 import { Badge } from "@/components/ui";
 import { ExpandablePanel } from "@/components/motion-primitives";
 
@@ -288,6 +288,151 @@ export function MailboxManager({
           </button>
         </div>
       </ExpandablePanel>
+    </div>
+  );
+}
+
+export function ProfileCard({
+  profile,
+  ownerEmail,
+}: {
+  profile: { name?: string; email?: string; image?: string; role?: string; industry?: string };
+  ownerEmail?: string;
+}) {
+  const router = useRouter();
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const [name, setName] = useState(profile.name ?? "");
+  const [email, setEmail] = useState(profile.email ?? ownerEmail ?? "");
+  const [image, setImage] = useState(profile.image ?? "");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  /** Resize any photo to a 256px square JPEG data URL — small enough to store. */
+  const onPickPhoto = (file: File) => {
+    setError(null);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const size = 256;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        const min = Math.min(img.width, img.height);
+        ctx.drawImage(img, (img.width - min) / 2, (img.height - min) / 2, min, min, 0, 0, size, size);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+        if (dataUrl.length > 700_000) {
+          setError("That photo is still too large — try a smaller one.");
+          return;
+        }
+        setImage(dataUrl);
+      };
+      img.onerror = () => setError("Could not read that image file.");
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const save = async () => {
+    setBusy(true);
+    setNote(null);
+    setError(null);
+    try {
+      const res = await fetch("/api/settings/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email, image }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json.error ?? "Save failed");
+      setNote("Profile saved");
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="card p-6">
+      <h2 className="mb-1.5 font-display text-base font-semibold text-slate-900">Your Profile</h2>
+      <p className="mb-5 text-xs text-slate-500">
+        Shown across your workspace. Sign-in always uses your Google account.
+      </p>
+
+      <div className="flex flex-wrap items-start gap-5">
+        <div className="flex flex-col items-center gap-2.5">
+          {image ? (
+            <img
+              src={image}
+              alt="Profile photo"
+              className="h-20 w-20 rounded-2xl border border-blue-100 object-cover shadow-glass"
+            />
+          ) : (
+            <span className="flex h-20 w-20 items-center justify-center rounded-2xl border border-blue-100 bg-white font-display text-3xl font-bold text-blue-600 shadow-glass">
+              {(name || email || "g").charAt(0).toUpperCase()}
+            </span>
+          )}
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) onPickPhoto(f);
+              e.target.value = "";
+            }}
+          />
+          <button
+            className="btn-secondary !px-2.5 !py-1 text-[11px]"
+            onClick={() => fileRef.current?.click()}
+          >
+            <Camera className="h-3.5 w-3.5" />
+            {image ? "Change photo" : "Upload photo"}
+          </button>
+        </div>
+
+        <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label className="label">Display name</label>
+            <input
+              className="input"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Tanaka"
+            />
+          </div>
+          <div>
+            <label className="label">Email</label>
+            <input
+              className="input"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@yourbusiness.com"
+            />
+          </div>
+          {profile.role || profile.industry ? (
+            <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+              {profile.role ? <Badge tone="indigo">{profile.role}</Badge> : null}
+              {profile.industry ? <Badge tone="sky">{profile.industry}</Badge> : null}
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-blue-100/80 pt-4">
+        <button className="btn-primary text-xs" onClick={save} disabled={busy}>
+          {busy ? "Saving…" : "Save Profile"}
+        </button>
+        {note ? <span className="text-xs font-medium text-emerald-700">{note}</span> : null}
+        {error ? <span className="text-xs font-medium text-rose-600">{error}</span> : null}
+      </div>
     </div>
   );
 }

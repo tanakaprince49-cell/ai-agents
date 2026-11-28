@@ -9,6 +9,20 @@ export type AlertChannels = {
   webhook?: { url: string };
 };
 
+export type UserProfile = {
+  name?: string;
+  email?: string;
+  /** Google picture URL or an uploaded photo (data URL, resized client-side). */
+  image?: string;
+  role?: string;
+  industry?: string;
+  sellingTo?: string;
+  useCase?: string;
+  teamSize?: string;
+  /** ISO timestamp — set when the first-time /welcome onboarding completes. */
+  onboardedAt?: string;
+};
+
 export type WorkspaceSettings = {
   alertChannels?: AlertChannels;
   safety?: {
@@ -16,6 +30,7 @@ export type WorkspaceSettings = {
     businessHoursStart?: number;
     businessHoursEnd?: number;
   };
+  profile?: UserProfile;
 };
 
 /** Parse a JSON-serialized database string field (tolerant). */

@@ -6,10 +6,12 @@ import {
   isEmailAllowed,
   sessionCookieOptions,
 } from "@/lib/session";
+import { db } from "@/lib/db";
+import { ensureDefaultWorkspace, getWorkspaceSettings } from "@/lib/workspace";
 
 export const dynamic = "force-dynamic";
 
-type IdTokenPayload = { email?: string; email_verified?: boolean };
+type IdTokenPayload = { email?: string; email_verified?: boolean; name?: string; picture?: string };
 
 function decodeIdToken(idToken: string): IdTokenPayload {
   const payload = idToken.split(".")[1];
@@ -64,10 +66,14 @@ export async function GET(req: NextRequest) {
 
   let email: string | undefined;
   let verified = false;
+  let googleName: string | undefined;
+  let googlePicture: string | undefined;
   try {
     const payload = decodeIdToken(tokens.id_token);
     email = payload.email;
     verified = payload.email_verified === true;
+    googleName = payload.name;
+    googlePicture = payload.picture;
   } catch {
     return loginRedirect(origin, "Could not read the Google identity");
   }
@@ -80,7 +86,28 @@ export async function GET(req: NextRequest) {
     return loginRedirect(origin, `${email} is not on the gdeck allowlist (AUTH_ALLOWED_EMAILS)`);
   }
 
-  const res = NextResponse.redirect(`${origin}/dashboard`);
+  // Persist the Google identity into the workspace profile (first sign-in),
+  // and route brand-new users through the /welcome onboarding.
+  const ws = await ensureDefaultWorkspace();
+  const settings = getWorkspaceSettings(ws);
+  const profile = {
+    ...(settings.profile ?? {}),
+    email: settings.profile?.email ?? email,
+    name: settings.profile?.name ?? googleName,
+    image: settings.profile?.image ?? googlePicture,
+  };
+  await db.workspace.update({
+    where: { id: ws.id },
+    data: { settings: JSON.stringify({ ...settings, profile }) },
+  });
+  await db.user.upsert({
+    where: { email },
+    update: googleName ? { name: googleName } : {},
+    create: { email, name: googleName ?? null },
+  });
+
+  const destination = profile.onboardedAt ? "/dashboard" : "/welcome";
+  const res = NextResponse.redirect(`${origin}${destination}`);
   res.cookies.set(SESSION_COOKIE, await createSessionValue(`google:${email.toLowerCase()}`), sessionCookieOptions());
   res.cookies.set(OAUTH_STATE_COOKIE, "", { httpOnly: true, maxAge: 0, path: "/" });
   return res;

@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { getAiUsageToday } from "@/lib/ai/rate-limiter";
-import { ensureDefaultWorkspace } from "@/lib/workspace";
+import { ensureDefaultWorkspace, getWorkspaceSettings } from "@/lib/workspace";
 import { env } from "@/lib/env";
 import { authGateEnabled } from "@/lib/session";
 import { LiquidOrbBackdrop } from "@/components/motion-primitives";
@@ -21,6 +21,7 @@ export default async function AppShell({
   const providerLabel = env.geminiApiKey
     ? `Live engine · ${env.geminiModel}`
     : "Engine offline — add GEMINI_API_KEY";
+  const profile = getWorkspaceSettings(ws).profile ?? {};
 
   return (
     <div className="relative flex min-h-screen flex-col lg:flex-row">
@@ -32,6 +33,8 @@ export default async function AppShell({
         rpdLimit={usage.rpdLimit}
         rpmLimit={usage.rpmLimit}
         providerLabel={providerLabel}
+        profileName={profile.name ?? ""}
+        profileImage={profile.image ?? ""}
         showLogout={authGateEnabled()}
       />
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
