@@ -263,13 +263,7 @@ export async function getSettingsPageData(workspaceId: string) {
     })),
     usage,
     envFlags: {
-      geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
-      serperConfigured: Boolean(process.env.SERPER_API_KEY),
-      gmailConfigured: Boolean(process.env.GMAIL_REFRESH_TOKEN),
-      smtpConfigured: Boolean(process.env.SMTP_HOST),
       stripeConfigured: Boolean(process.env.STRIPE_SECRET_KEY),
-      authEnabled: Boolean(process.env.APP_PASSWORD),
-      googleAuthEnabled: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
     },
   };
 }

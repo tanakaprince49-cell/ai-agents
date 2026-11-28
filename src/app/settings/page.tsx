@@ -69,42 +69,6 @@ export default async function SettingsPage({
         </div>
       </div>
 
-      <div className="card mt-5 p-6">
-        <h2 className="mb-3 font-display text-base font-semibold text-slate-900">
-          Integration Readiness
-        </h2>
-        <div className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-4">
-          {[
-            ["GEMINI_API_KEY", data.envFlags.geminiConfigured],
-            ["SERPER_API_KEY", data.envFlags.serperConfigured],
-            ["GMAIL_REFRESH_TOKEN", data.envFlags.gmailConfigured],
-            ["SMTP_HOST", data.envFlags.smtpConfigured],
-            ["STRIPE_SECRET_KEY", data.envFlags.stripeConfigured],
-            ["APP_PASSWORD", data.envFlags.authEnabled],
-            ["GOOGLE_CLIENT_ID", data.envFlags.googleAuthEnabled],
-          ].map(([key, on]) => (
-            <div
-              key={key as string}
-              className="glass-tint flex items-center justify-between gap-2 rounded-xl px-3 py-2.5"
-            >
-              <span className="truncate font-mono text-[11px] text-slate-700">
-                {key as string}
-              </span>
-              <span
-                className={`text-[11px] font-semibold ${
-                  on ? "text-emerald-700" : "text-slate-400"
-                }`}
-              >
-                {on ? "Set" : "Unset"}
-              </span>
-            </div>
-          ))}
-        </div>
-        <p className="mt-3 text-[11px] text-slate-500">
-          API keys stay in server environment variables. Mailbox credentials added above are
-          encrypted with AES-256-GCM before storage.
-        </p>
-      </div>
     </AppShell>
   );
 }
