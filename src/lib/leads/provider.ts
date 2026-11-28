@@ -26,6 +26,10 @@ export function getLeadSearchProvider(): LeadSearchProvider {
   throw new Error(`Unknown LEAD_SEARCH_PROVIDER "${mode}" (use "auto", "serper" or "mock")`);
 }
 
+/** Display-safe provider name for UI badges — never throws. */
 export function leadSearchProviderName(): string {
-  return getLeadSearchProvider().name;
+  const mode = env.leadSearchProvider;
+  if (mode === "mock") return "mock (dev)";
+  if (env.serperApiKey) return "serper";
+  return "not configured — add SERPER_API_KEY";
 }
