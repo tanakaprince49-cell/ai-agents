@@ -4,6 +4,9 @@ import { scrapeSite } from "@/lib/leads/scraper";
 import { ensureDefaultWorkspace } from "@/lib/workspace";
 import { domainFromUrl } from "@/lib/utils";
 
+/** Long-running pipeline route — allow up to 60s on Vercel. */
+export const maxDuration = 60;
+
 type Body = {
   websiteUrl?: string;
   offerDescription?: string;

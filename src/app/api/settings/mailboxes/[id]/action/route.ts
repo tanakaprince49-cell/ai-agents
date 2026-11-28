@@ -3,6 +3,9 @@ import { db } from "@/lib/db";
 import { transportForMailbox } from "@/lib/mail";
 import { ensureDefaultWorkspace } from "@/lib/workspace";
 
+/** Long-running pipeline route — allow up to 30s on Vercel. */
+export const maxDuration = 30;
+
 type Body = { action?: "test" | "pause" | "resume" | "delete" };
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {

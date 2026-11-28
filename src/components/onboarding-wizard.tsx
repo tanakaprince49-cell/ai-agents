@@ -46,6 +46,40 @@ const stepTransition = {
   transition: { duration: 0.25, ease: EASE_LIQUID },
 } as const;
 
+/** POST JSON and parse the response defensively — a gateway timeout returns a
+ *  plain-text/HTML error page, not JSON, so res.json() alone would crash. */
+async function postJson(url: string, body: unknown, timeoutMs = 75_000) {
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "TimeoutError") {
+      throw new Error(
+        "The server took too long to respond. The AI engine may be busy — please retry.",
+      );
+    }
+    throw new Error("Network error — check your connection and try again.");
+  }
+  const text = await res.text();
+  let json: { ok?: boolean; error?: string } & Record<string, unknown> | null = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    throw new Error(
+      res.status === 504
+        ? "The request timed out at the edge (504). The AI engine is likely busy — wait a few seconds and retry."
+        : `Server error (${res.status}) — please retry.`,
+    );
+  }
+  if (!res.ok || !json?.ok) throw new Error(json?.error ?? `Request failed (${res.status})`);
+  return json;
+}
+
 export function OnboardingWizard() {
   const router = useRouter();
   const [step, setStep] = useState(1);
@@ -76,10 +110,9 @@ export function OnboardingWizard() {
     setAnalyzing(true);
     setError(null);
     try {
-      const res = await fetch("/api/onboarding/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const json = await postJson(
+        "/api/onboarding/analyze",
+        {
           websiteUrl: websiteUrl || undefined,
           offerDescription: [
             offerDescription,
@@ -89,14 +122,13 @@ export function OnboardingWizard() {
             .join("\n"),
           location,
           niche,
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.ok) throw new Error(json.error ?? "Analysis failed");
-      if (json.businessName && !businessName) setBusinessName(json.businessName);
-      setScrapeOk(json.scrape?.ok ?? null);
-      setExtraction(json.extraction);
-      setQueriesText((json.extraction.searchQueries ?? []).join("\n"));
+        },
+        75_000,
+      );
+      if (json.businessName && !businessName) setBusinessName(json.businessName as string);
+      setScrapeOk((json.scrape as { ok?: boolean } | undefined)?.ok ?? null);
+      setExtraction(json.extraction as Extraction);
+      setQueriesText((((json.extraction as Extraction).searchQueries) ?? []).join("\n"));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -143,42 +175,39 @@ export function OnboardingWizard() {
     setCreating(true);
     setError(null);
     try {
-      const res = await fetch("/api/campaigns", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          businessName: businessName || "My Business",
-          websiteUrl: websiteUrl || null,
-          location,
-          niche,
-          offerSummary: extraction.offerSummary,
-          valueProposition: extraction.valueProposition,
-          icp: extraction.icp,
-          searchQueries: queriesText
-            .split("\n")
-            .map((q) => q.trim())
-            .filter(Boolean),
-          senderName: senderName || "Founder",
-          senderCompany: senderCompany || businessName || "My Business",
-          approvalMode,
-        }),
+      const json = await postJson("/api/campaigns", {
+        businessName: businessName || "My Business",
+        websiteUrl: websiteUrl || null,
+        location,
+        niche,
+        offerSummary: extraction.offerSummary,
+        valueProposition: extraction.valueProposition,
+        icp: extraction.icp,
+        searchQueries: queriesText
+          .split("\n")
+          .map((q) => q.trim())
+          .filter(Boolean),
+        senderName: senderName || "Founder",
+        senderCompany: senderCompany || businessName || "My Business",
+        approvalMode,
       });
-      const json = await res.json();
-      if (!res.ok || !json.ok) throw new Error(json.error ?? "Failed to create campaign");
 
       // Immediately kick off the first real discovery run.
       setCreating(false);
       setDiscovering(true);
       setLaunchNote("Campaign saved — scanning for your first buyers…");
       try {
-        const dres = await fetch("/api/discovery/run", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ campaignId: json.campaign.id }),
-        });
-        const djson = await dres.json();
-        if (!dres.ok || !djson.ok) throw new Error(djson.error ?? "Discovery failed");
-        const s = djson.summary;
+        const djson = await postJson(
+          "/api/discovery/run",
+          { campaignId: (json.campaign as { id: string }).id },
+          75_000,
+        );
+        const s = djson.summary as {
+          candidatesFound: number;
+          qualified: number;
+          verified: number;
+          drafted: number;
+        };
         setLaunchNote(
           `${s.candidatesFound} found · ${s.qualified} qualified · ${s.verified} verified · ${s.drafted} drafts ready — opening your queue…`,
         );

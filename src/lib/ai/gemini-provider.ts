@@ -5,7 +5,7 @@ import { errorMessage, isRateLimitError, parseJsonLoose } from "@/lib/ai/parse";
 import type { AIProvider, GenerateJSONRequest, GenerateJSONResult } from "@/lib/ai/types";
 import { estimateTokens, sleep } from "@/lib/utils";
 
-const MAX_ATTEMPTS = 5;
+const MAX_ATTEMPTS = 3;
 
 /**
  * Model fallback chain. Google retires Flash models periodically (e.g.
@@ -112,8 +112,9 @@ export class GeminiProvider implements AIProvider {
         }
         const rateLimited = isRateLimitError(err);
         if (!rateLimited || attempt >= totalAttempts - 1) break;
-        // Exponential backoff: 2s, 4s, 8s, 16s (+ jitter)
-        await sleep(2 ** (attempt + 1) * 1000 + Math.random() * 800);
+        // Exponential backoff capped at 8s so requests stay within the
+        // serverless function budget instead of dying on a gateway timeout.
+        await sleep(Math.min(2 ** (attempt + 1) * 1000, 8_000) + Math.random() * 800);
       }
     }
     throw lastError instanceof Error

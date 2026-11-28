@@ -17,9 +17,13 @@ function minuteWindowStart(now = new Date()): Date {
  * DB-backed rate limiter shared by the Next.js server and the background
  * worker process, so RPM/RPD accounting stays correct across processes.
  * A usage log row is written for every AI attempt (see usage.ts).
+ *
+ * Waits are capped well below the serverless function timeout — if a slot
+ * cannot be acquired quickly, we throw a clean error instead of hanging the
+ * request into a 504.
  */
 export async function acquireAiSlot(): Promise<void> {
-  const attempts = 8;
+  const attempts = 3;
   for (let i = 0; i < attempts; i++) {
     const now = new Date();
     const sinceMinute = minuteWindowStart(now);
@@ -37,7 +41,8 @@ export async function acquireAiSlot(): Promise<void> {
     }
     if (rpmUsed < env.geminiRpmLimit) return;
 
-    // Wait until the oldest request in the 60s window ages out, plus buffer.
+    // Wait until the oldest request in the 60s window ages out, plus buffer —
+    // but never longer than ~8s, so requests fail fast under load.
     const oldest = await db.aIUsageLog.findFirst({
       where: { createdAt: { gte: sinceMinute } },
       orderBy: { createdAt: "asc" },
@@ -45,11 +50,11 @@ export async function acquireAiSlot(): Promise<void> {
     });
     const waitMs = oldest
       ? Math.max(oldest.createdAt.getTime() + 61_000 - now.getTime(), 1_500)
-      : 5_000;
-    await sleep(Math.min(waitMs, 65_000));
+      : 4_000;
+    await sleep(Math.min(waitMs, 8_000));
   }
   throw new RateLimitExceededError(
-    `Could not acquire an AI slot within the ${env.geminiRpmLimit}/min limit after retries.`,
+    `AI engine is at its ${env.geminiRpmLimit}/min capacity right now — wait a few seconds and try again.`,
   );
 }
 

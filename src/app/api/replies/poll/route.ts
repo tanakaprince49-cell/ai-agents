@@ -2,6 +2,9 @@ import { apiError, assertCronAccess, ok, unauthorized } from "@/lib/api";
 import { pollWorkspaceInbox } from "@/lib/inbox/poller";
 import { ensureDefaultWorkspace } from "@/lib/workspace";
 
+/** Long-running pipeline route — allow up to 60s on Vercel. */
+export const maxDuration = 60;
+
 async function run() {
   const ws = await ensureDefaultWorkspace();
   const result = await pollWorkspaceInbox(ws.id);

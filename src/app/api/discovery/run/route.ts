@@ -2,6 +2,9 @@ import { apiError, assertCronAccess, ok, readJson, unauthorized } from "@/lib/ap
 import { runDiscovery } from "@/lib/pipeline/discovery";
 import { ensureDefaultWorkspace } from "@/lib/workspace";
 
+/** Long-running pipeline route — allow up to 60s on Vercel. */
+export const maxDuration = 60;
+
 async function run(campaignId?: string) {
   const ws = await ensureDefaultWorkspace();
   const summary = await runDiscovery(ws.id, campaignId);

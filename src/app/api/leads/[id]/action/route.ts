@@ -3,6 +3,9 @@ import { db } from "@/lib/db";
 import { draftForLeads, approveMessages, processSendQueue } from "@/lib/pipeline/outreach";
 import { ensureDefaultWorkspace } from "@/lib/workspace";
 
+/** Long-running pipeline route — allow up to 60s on Vercel. */
+export const maxDuration = 60;
+
 type Body = { action?: "draft" | "approve" | "approve_send" | "discard" };
 
 /** Per-lead row actions from the Leads & Approval Queue. */
