@@ -27,12 +27,17 @@ type Channels = {
   webhook?: { url: string };
 };
 
-export function MailboxManager({ mailboxes }: { mailboxes: MailboxView[] }) {
+export function MailboxManager({
+  mailboxes,
+  googleConfigured,
+}: {
+  mailboxes: MailboxView[];
+  googleConfigured: boolean;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  const [showAdd, setShowAdd] = useState(false);
-  const [provider, setProvider] = useState<"GMAIL_API" | "SMTP">("SMTP");
+  const [showSmtp, setShowSmtp] = useState(false);
   const [label, setLabel] = useState("");
   const [email, setEmail] = useState("");
   const [dailyLimit, setDailyLimit] = useState(35);
@@ -67,11 +72,11 @@ export function MailboxManager({ mailboxes }: { mailboxes: MailboxView[] }) {
     }
   };
 
-  const add = async () => {
+  const addSmtp = async () => {
     try {
-      await call("/api/settings/mailboxes", { provider, label, email, dailyLimit, config });
-      setNote("Mailbox connected");
-      setShowAdd(false);
+      await call("/api/settings/mailboxes", { provider: "SMTP", label, email, dailyLimit, config });
+      setNote("SMTP mailbox connected");
+      setShowSmtp(false);
       setConfig({});
       setLabel("");
       setEmail("");
@@ -83,29 +88,39 @@ export function MailboxManager({ mailboxes }: { mailboxes: MailboxView[] }) {
 
   return (
     <div className="card p-6">
-      <div className="mb-4 flex items-center justify-between gap-2">
-        <div>
-          <h2 className="font-display text-base font-semibold text-slate-900">
-            Sending Mailboxes
-          </h2>
-          <p className="text-xs text-slate-500">Rotate outreach across verified inboxes</p>
-        </div>
-        <button className="btn-secondary text-xs" onClick={() => setShowAdd(!showAdd)}>
-          {showAdd ? (
-            <>
-              <X className="h-3.5 w-3.5" />
-              Cancel
-            </>
-          ) : (
-            <>
-              <Plus className="h-3.5 w-3.5" />
-              Add Mailbox
-            </>
-          )}
-        </button>
+      <div className="mb-4">
+        <h2 className="font-display text-base font-semibold text-slate-900">
+          Sending Mailbox
+        </h2>
+        <p className="text-xs text-slate-500">
+          Outreach goes out from your own Gmail — replies land back in your inbox and gdeck
+          alerts you instantly.
+        </p>
       </div>
 
       {note ? <p className="mb-3 text-xs font-medium text-blue-700">{note}</p> : null}
+
+      {/* Primary path: one-click Gmail connect */}
+      <div className="glass-tint mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-4">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-slate-900">Connect your Gmail</p>
+          <p className="mt-0.5 text-xs text-slate-600">
+            One click — gdeck sends outreach and watches for replies from this inbox.
+          </p>
+        </div>
+        {googleConfigured ? (
+          <a href="/api/mailboxes/gmail/start" className="btn-primary text-xs">
+            <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#fff" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.54 5.54 0 0 1-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" opacity="0.9" />
+            </svg>
+            Connect Gmail
+          </a>
+        ) : (
+          <span className="text-[11px] text-slate-500">
+            Set GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET first
+          </span>
+        )}
+      </div>
 
       <div className="space-y-2.5">
         {mailboxes.map((m) => (
@@ -116,7 +131,7 @@ export function MailboxManager({ mailboxes }: { mailboxes: MailboxView[] }) {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-xs font-semibold text-slate-900">{m.label}</p>
-                <Badge tone="emerald">{m.provider}</Badge>
+                <Badge tone="emerald">{m.provider === "GMAIL_API" ? "Gmail" : m.provider}</Badge>
                 <Badge tone={m.status === "ACTIVE" ? "emerald" : "amber"}>{m.status}</Badge>
                 {m.isPrimary ? <Badge tone="indigo">Primary</Badge> : null}
               </div>
@@ -162,20 +177,29 @@ export function MailboxManager({ mailboxes }: { mailboxes: MailboxView[] }) {
         ))}
       </div>
 
-      <ExpandablePanel open={showAdd}>
+      {/* Advanced: SMTP/IMAP */}
+      <div className="mt-4 border-t border-blue-100/80 pt-4">
+        <button
+          className="btn-secondary text-xs"
+          onClick={() => setShowSmtp(!showSmtp)}
+        >
+          {showSmtp ? (
+            <>
+              <X className="h-3.5 w-3.5" />
+              Hide SMTP setup
+            </>
+          ) : (
+            <>
+              <Plus className="h-3.5 w-3.5" />
+              Advanced: connect SMTP / IMAP instead
+            </>
+          )}
+        </button>
+      </div>
+
+      <ExpandablePanel open={showSmtp}>
         <div className="glass-tint mt-4 space-y-4 rounded-xl p-4">
           <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="label">Provider</label>
-              <select
-                className="input"
-                value={provider}
-                onChange={(e) => setProvider(e.target.value as typeof provider)}
-              >
-                <option value="SMTP">SMTP / IMAP</option>
-                <option value="GMAIL_API">Gmail API (OAuth2)</option>
-              </select>
-            </div>
             <div>
               <label className="label">Display label</label>
               <input
@@ -207,96 +231,116 @@ export function MailboxManager({ mailboxes }: { mailboxes: MailboxView[] }) {
             </div>
           </div>
 
-          {provider === "GMAIL_API" ? (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label className="label">Client ID</label>
-                <input
-                  className="input"
-                  onChange={(e) => setConfig({ ...config, clientId: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className="label">Client secret</label>
-                <input
-                  className="input"
-                  type="password"
-                  onChange={(e) => setConfig({ ...config, clientSecret: e.target.value })}
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="label">Refresh token</label>
-                <input
-                  className="input"
-                  type="password"
-                  onChange={(e) => setConfig({ ...config, refreshToken: e.target.value })}
-                />
-              </div>
-              <p className="text-[11px] text-slate-500 sm:col-span-2">
-                Blank fields use GMAIL_* environment variables. Credentials are AES-256-GCM
-                encrypted.
-              </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label">SMTP host</label>
+              <input
+                className="input"
+                onChange={(e) => setConfig({ ...config, smtpHost: e.target.value })}
+              />
             </div>
-          ) : null}
-
-          {provider === "SMTP" ? (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label className="label">SMTP host</label>
-                <input
-                  className="input"
-                  onChange={(e) => setConfig({ ...config, smtpHost: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className="label">SMTP port</label>
-                <input
-                  className="input"
-                  onChange={(e) => setConfig({ ...config, smtpPort: e.target.value })}
-                  placeholder="587"
-                />
-              </div>
-              <div>
-                <label className="label">SMTP user</label>
-                <input
-                  className="input"
-                  onChange={(e) => setConfig({ ...config, smtpUser: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className="label">SMTP password</label>
-                <input
-                  className="input"
-                  type="password"
-                  onChange={(e) => setConfig({ ...config, smtpPass: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className="label">IMAP host (replies)</label>
-                <input
-                  className="input"
-                  onChange={(e) => setConfig({ ...config, imapHost: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className="label">IMAP password</label>
-                <input
-                  className="input"
-                  type="password"
-                  onChange={(e) => setConfig({ ...config, imapPass: e.target.value })}
-                />
-              </div>
-              <p className="text-[11px] text-slate-500 sm:col-span-2">
-                Blank fields fall back to SMTP_* and IMAP_* environment variables.
-              </p>
+            <div>
+              <label className="label">SMTP port</label>
+              <input
+                className="input"
+                onChange={(e) => setConfig({ ...config, smtpPort: e.target.value })}
+                placeholder="587"
+              />
             </div>
-          ) : null}
+            <div>
+              <label className="label">SMTP user</label>
+              <input
+                className="input"
+                onChange={(e) => setConfig({ ...config, smtpUser: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="label">SMTP password</label>
+              <input
+                className="input"
+                type="password"
+                onChange={(e) => setConfig({ ...config, smtpPass: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="label">IMAP host (replies)</label>
+              <input
+                className="input"
+                onChange={(e) => setConfig({ ...config, imapHost: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="label">IMAP password</label>
+              <input
+                className="input"
+                type="password"
+                onChange={(e) => setConfig({ ...config, imapPass: e.target.value })}
+              />
+            </div>
+            <p className="text-[11px] text-slate-500 sm:col-span-2">
+              Blank fields fall back to SMTP_* and IMAP_* environment variables. Credentials
+              are AES-256-GCM encrypted at rest.
+            </p>
+          </div>
 
-          <button className="btn-primary text-xs" onClick={add} disabled={busy}>
-            {busy ? "Saving…" : "Connect Mailbox"}
+          <button className="btn-primary text-xs" onClick={addSmtp} disabled={busy}>
+            {busy ? "Saving…" : "Connect SMTP Mailbox"}
           </button>
         </div>
       </ExpandablePanel>
+    </div>
+  );
+}
+
+/** Permanently delete the account and erase all workspace data. */
+export function DangerZone() {
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const erase = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/account/delete", { method: "POST" });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json.error ?? "Delete failed");
+      window.location.href = "/login";
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="card border-rose-200/80 p-6">
+      <h2 className="mb-1.5 font-display text-base font-semibold text-rose-700">Danger Zone</h2>
+      <p className="max-w-lg text-xs leading-relaxed text-slate-600">
+        Permanently delete your account and erase every campaign, prospect, message, and
+        connected mailbox. You can sign in again anytime to start completely fresh — this
+        cannot be undone.
+      </p>
+      {error ? <p className="mt-2 text-xs font-medium text-rose-600">{error}</p> : null}
+      <div className="mt-4 flex flex-wrap items-center gap-2.5">
+        {!confirming ? (
+          <button className="btn-danger text-xs" onClick={() => setConfirming(true)}>
+            Delete account…
+          </button>
+        ) : (
+          <>
+            <button className="btn-danger text-xs" onClick={erase} disabled={busy}>
+              {busy ? "Erasing everything…" : "Yes, permanently erase everything"}
+            </button>
+            <button
+              className="btn-secondary text-xs"
+              onClick={() => setConfirming(false)}
+              disabled={busy}
+            >
+              Cancel
+            </button>
+          </>
+        )}
+      </div>
     </div>
   );
 }

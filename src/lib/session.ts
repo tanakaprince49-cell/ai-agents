@@ -10,6 +10,7 @@
 
 export const SESSION_COOKIE = "gdeck_session";
 export const OAUTH_STATE_COOKIE = "gdeck_oauth_state";
+export const GMAIL_STATE_COOKIE = "gdeck_gmail_state";
 
 function secret(): string {
   return (

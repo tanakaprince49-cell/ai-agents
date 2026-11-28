@@ -151,10 +151,6 @@ export function SidebarNav({
           </p>
         </div>
 
-        <div className="rounded-xl border border-blue-100 bg-white/75 px-3 py-2 text-xs text-slate-700">
-          <span>Live delivery — real outbound sending</span>
-        </div>
-
         {showLogout ? (
           <a
             href="/api/auth/logout"

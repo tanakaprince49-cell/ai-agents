@@ -4,6 +4,7 @@ import AppShell from "@/components/app-shell";
 import { Badge, PageHeader } from "@/components/ui";
 import { getLeadsPageData } from "@/lib/queries";
 import { ensureDefaultWorkspace } from "@/lib/workspace";
+import { db } from "@/lib/db";
 import { leadSearchProviderName } from "@/lib/leads/provider";
 import { LeadsClient } from "@/components/leads-client";
 
@@ -26,7 +27,10 @@ export default async function LeadsPage({
 }) {
   const ws = await ensureDefaultWorkspace();
   const status = searchParams?.status ?? "all";
-  const data = await getLeadsPageData(ws.id, status);
+  const [data, mailboxCount] = await Promise.all([
+    getLeadsPageData(ws.id, status),
+    db.mailbox.count({ where: { workspaceId: ws.id, status: "ACTIVE" } }),
+  ]);
 
   return (
     <AppShell active="leads">
@@ -41,6 +45,19 @@ export default async function LeadsPage({
           ) : null
         }
       />
+
+      {data.campaign && mailboxCount === 0 ? (
+        <div className="card mb-5 flex flex-wrap items-center justify-between gap-3 border-blue-200 bg-blue-50/70 px-5 py-4">
+          <p className="text-sm text-slate-700">
+            <span className="font-semibold text-slate-900">One more step:</span> connect your
+            Gmail and the AI agent starts sending the drafts it writes for you.
+          </p>
+          <Link href="/settings" className="btn-primary text-xs">
+            Connect Gmail
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      ) : null}
 
       {!data.campaign ? (
         <div className="card mb-5 flex flex-wrap items-center justify-between gap-3 px-5 py-4">

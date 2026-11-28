@@ -207,9 +207,13 @@ export default async function DashboardPage() {
 
             <div className="space-y-3 border-t border-blue-100/80 pt-4">
               {stats.mailboxes.length === 0 ? (
-                <p className="text-xs text-slate-500">
-                  No sending mailboxes connected yet. Add one in Settings.
-                </p>
+                <Link
+                  href="/settings"
+                  className="glass-tint flex items-center justify-between gap-2 rounded-xl px-4 py-3 text-xs font-medium text-blue-700 transition-colors hover:bg-white"
+                >
+                  Connect your Gmail to start sending outreach — one click in Settings
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                </Link>
               ) : (
                 stats.mailboxes.map((m) => (
                   <div key={m.id} className="glass-tint rounded-xl p-3.5">

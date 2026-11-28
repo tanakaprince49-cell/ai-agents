@@ -3,14 +3,15 @@ import { Badge, Meter, PageHeader } from "@/components/ui";
 import { getSettingsPageData } from "@/lib/queries";
 import { ensureDefaultWorkspace } from "@/lib/workspace";
 import { env } from "@/lib/env";
-import { AlertChannelsForm, MailboxManager, PlanCard } from "@/components/settings-client";
+import { googleAuthConfigured } from "@/lib/session";
+import { AlertChannelsForm, DangerZone, MailboxManager, PlanCard } from "@/components/settings-client";
 
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage({
   searchParams,
 }: {
-  searchParams?: { checkout?: string };
+  searchParams?: { checkout?: string; gmail?: string; gmail_error?: string };
 }) {
   const ws = await ensureDefaultWorkspace();
   const data = await getSettingsPageData(ws.id);
@@ -28,10 +29,21 @@ export default async function SettingsPage({
           Starter plan activated — 500 verified prospects/month unlocked.
         </div>
       ) : null}
+      {searchParams?.gmail === "connected" ? (
+        <div className="card mb-5 border-emerald-200 bg-emerald-50/80 px-5 py-3.5 text-sm font-medium text-emerald-800">
+          Gmail connected — outreach will send from this inbox and replies are watched
+          automatically.
+        </div>
+      ) : null}
+      {searchParams?.gmail_error ? (
+        <div className="card mb-5 border-rose-200 bg-rose-50/80 px-5 py-3.5 text-sm font-medium text-rose-700">
+          {searchParams.gmail_error}
+        </div>
+      ) : null}
 
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="space-y-5">
-          <MailboxManager mailboxes={data.mailboxes} />
+          <MailboxManager mailboxes={data.mailboxes} googleConfigured={googleAuthConfigured()} />
           <div className="card p-6">
             <h2 className="mb-1.5 font-display text-base font-semibold text-slate-900">
               Engine Capacity
@@ -69,6 +81,9 @@ export default async function SettingsPage({
         </div>
       </div>
 
+      <div className="mt-5">
+        <DangerZone />
+      </div>
     </AppShell>
   );
 }

@@ -26,29 +26,28 @@ Live at **https://gdeck.org** → *replace with your deployed URL — see Domain
 
 Create tables once: `DATABASE_URL="postgresql://…" npm run db:push:pg`
 
-## 2. Connect a sending mailbox
+## 2. Connect a sending mailbox (one click)
 
-gdeck sends through whatever mailbox you add in **Settings → Sending mailboxes**. Two proven paths:
+**Settings → Sending Mailbox → Connect Gmail.** The same Google OAuth client used for
+sign-in handles it — just add one more redirect URI in Google Cloud Console
+(`APIs & Services → Credentials → your OAuth client`):
 
-### Path A — Gmail App Password via SMTP (fastest, recommended first)
-1. Google account → Security → turn on **2-Step Verification**.
-2. Search "**App passwords**" → create one (16 characters).
-3. gdeck → Settings → Add mailbox → **SMTP**:
-   - From email: your Gmail address (or a gdeck.org alias via Gmail "Send mail as")
-   - SMTP host `smtp.gmail.com`, port `465`, user = your Gmail, password = the app password
-   - IMAP host `imap.gmail.com`, port `993` (same credentials) — enables reply polling
-4. Click **Test** → should return "SMTP ready".
+```
+https://your-domain/api/mailboxes/gmail/callback   (plus http://localhost:3000/... for dev)
+```
 
-### Path B — Gmail API (OAuth2)
-1. [console.cloud.google.com](https://console.cloud.google.com) → enable **Gmail API**.
-2. OAuth consent screen (External) → add scope `https://www.googleapis.com/auth/gmail.send`.
-3. Credentials → **OAuth client ID** (Web application) → redirect URI `https://developers.google.com/oauthplayground`.
-4. At [OAuth Playground](https://developers.google.com/oauthplayground) (gear → use your own credentials): authorize `gmail.send`, exchange code → copy the **refresh token**.
-5. Set `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_USER_EMAIL`, then add a **Gmail API** mailbox in Settings.
+Google asks for `gmail.send` + `gmail.readonly` consent once; gdeck stores the refresh
+token encrypted (AES-256-GCM) and then sends outreach and watches for replies from that
+inbox automatically. No app passwords, no manual token juggling.
 
-> ⚠️ A **Firebase service account key does NOT work** for Gmail sending — it only grants Firebase APIs. Delete any service-account keys you don't use.
->
-> **To send from your own domain** (e.g. `you@gdeck.org`) with a personal Gmail: Gmail → Settings → Accounts → "Send mail as" → add the domain address (verify via the forwarding code or SMTP credentials from your domain's mail host). For best deliverability at volume, a dedicated outreach domain on Zoho/Google Workspace is the standard move.
+**Advanced:** an SMTP/IMAP form is available behind "Advanced: connect SMTP / IMAP instead"
+(e.g. a dedicated outreach domain on Zoho/Google Workspace for volume).
+
+## 2b. Account & data
+
+**Settings → Danger Zone → Delete account** permanently erases the workspace and every
+campaign, prospect, message, and mailbox, then signs you out. Signing in again starts
+completely fresh.
 
 ## 3. How the pipeline runs
 
@@ -96,7 +95,7 @@ Local development uses the same production code path — you need real `GEMINI_A
    - Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `AUTH_ALLOWED_EMAILS=you@gmail.com` (fail-closed allowlist)
    - Sign-in button appears automatically at `/login`; the flow verifies CSRF state, exchanges the code, checks the allowlist, and issues a 30-day HMAC-signed session cookie.
    - ⚠️ A Firebase **service account** JSON cannot perform user login — only an OAuth Client ID works. Never ship service-account keys in an app.
-2. **Password gate** — set `APP_PASSWORD`; a password form shows at `/login`.
+2. ~~Password gate~~ — the dashboard is Google sign-in only. (`APP_PASSWORD` is still honored by the middleware as a legacy gate but no login form is shown.)
 
 Both paths mint the same HMAC-signed session cookie (verified in middleware, keyed by `APP_ENCRYPTION_KEY`).
 
