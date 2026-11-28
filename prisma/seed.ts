@@ -190,6 +190,7 @@ async function seedDemoCampaign(workspaceId: string) {
   });
   if (sentCount === 0) {
     const sandbox = await ensureSandboxMailbox(workspaceId);
+    if (!sandbox) throw new Error("Demo seeding requires a sandbox mailbox (DEMO_MODE must be true)");
     const target = await db.lead.findFirst({
       where: { workspaceId, domain: "bartonspringsdental.com" },
     });
@@ -219,7 +220,7 @@ async function seedDemoCampaign(workspaceId: string) {
           status: MessageStatus.SENT,
           aiDraft: true,
           sentAt: new Date(Date.now() - 3600_000),
-          headers: JSON.stringify({ messageId: `<seed-demo-${Date.now()}@leadpulse.local>`, sandbox: true }),
+          headers: JSON.stringify({ messageId: `<seed-demo-${Date.now()}@gdeck.org>`, sandbox: true }),
         },
       });
       await db.lead.update({ where: { id: target.id }, data: { status: "CONTACTED" } });
@@ -234,17 +235,16 @@ async function seedDemoCampaign(workspaceId: string) {
 }
 
 async function main() {
-  console.log("Seeding LeadPulse AI…");
+  console.log("Seeding gdeck…");
   const ws = await ensureDefaultWorkspace();
   console.log(`Workspace ready: ${ws.name} (${ws.id})`);
 
-  const sandbox = await ensureSandboxMailbox(ws.id);
-  console.log(`Sandbox mailbox ready: ${sandbox.email}`);
-
   if (env.demoMode) {
+    const sandbox = await ensureSandboxMailbox(ws.id);
+    if (sandbox) console.log(`Sandbox mailbox ready: ${sandbox.email}`);
     await seedDemoCampaign(ws.id);
   } else {
-    console.log("DEMO_MODE=false — skipped demo data.");
+    console.log("PRODUCTION mode — bootstrapped workspace only, no demo data.");
   }
 
   console.log("Seed complete ✓");

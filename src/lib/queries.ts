@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { env } from "@/lib/env";
 import { getAiUsageToday } from "@/lib/ai/rate-limiter";
 import { getWorkspaceSettings, parseJsonField, type WorkspaceSettings } from "@/lib/workspace";
 import { LeadStatus, MessageDirection, MessageStatus } from "@/lib/enums";
@@ -268,7 +269,8 @@ export async function getSettingsPageData(workspaceId: string) {
       gmailConfigured: Boolean(process.env.GMAIL_REFRESH_TOKEN),
       smtpConfigured: Boolean(process.env.SMTP_HOST),
       stripeConfigured: Boolean(process.env.STRIPE_SECRET_KEY),
-      demoMode: process.env.DEMO_MODE !== "false",
+      demoMode: env.demoMode,
+      authEnabled: Boolean(process.env.APP_PASSWORD),
     },
   };
 }

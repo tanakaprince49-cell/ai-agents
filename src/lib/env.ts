@@ -15,8 +15,8 @@ function bool(key: string, def: boolean): boolean {
 }
 
 export const env = {
-  appUrl: str("APP_URL", "http://localhost:3000"),
-  demoMode: bool("DEMO_MODE", true),
+  appUrl: str("APP_URL", "https://gdeck.org"),
+  demoMode: bool("DEMO_MODE", false),
 
   // AI engine
   aiProvider: str("AI_PROVIDER") as "" | "gemini" | "mock",
@@ -69,7 +69,7 @@ export const env = {
     smtpPort: num("ALERT_SMTP_PORT", 587),
     smtpUser: str("ALERT_SMTP_USER"),
     smtpPass: str("ALERT_SMTP_PASS"),
-    smtpFrom: str("ALERT_SMTP_FROM", "alerts@leadpulse.local"),
+    smtpFrom: str("ALERT_SMTP_FROM", "alerts@gdeck.org"),
     telegramBotToken: str("TELEGRAM_BOT_TOKEN"),
     telegramChatId: str("TELEGRAM_CHAT_ID"),
     slackWebhookUrl: str("SLACK_WEBHOOK_URL"),
@@ -84,10 +84,11 @@ export const env = {
   workerIntervalMinutes: Math.max(1, num("WORKER_INTERVAL_MINUTES", 5)),
 };
 
-/** Resolve which AI provider to use. Falls back to the offline mock provider
- *  whenever no Gemini key is configured, so the app always works. */
+/** Resolve which AI provider to use. PRODUCTION: "gemini" is required — an
+ *  empty GEMINI_API_KEY means AI calls fail loudly instead of silently
+ *  degrading to the offline mock. Set AI_PROVIDER=mock explicitly for local
+ *  development only. */
 export function resolveAiProviderName(): "gemini" | "mock" {
   if (env.aiProvider === "mock") return "mock";
-  if (env.aiProvider === "gemini") return env.geminiApiKey ? "gemini" : "mock";
-  return env.geminiApiKey ? "gemini" : "mock";
+  return "gemini";
 }

@@ -1,5 +1,5 @@
 /**
- * LeadPulse AI background worker.
+ * gdeck background worker.
  *
  *   npm run worker
  *
@@ -113,7 +113,7 @@ async function runCycle() {
 }
 
 async function main() {
-  console.log(`LeadPulse AI worker starting (interval: every ${env.workerIntervalMinutes} min, demo mode: ${env.demoMode})`);
+  console.log(`gdeck worker starting (interval: every ${env.workerIntervalMinutes} min, demo mode: ${env.demoMode})`);
   cron.schedule(`*/${env.workerIntervalMinutes} * * * *`, runCycle);
 
   // Run one cycle immediately at startup

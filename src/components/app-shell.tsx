@@ -36,7 +36,7 @@ export default async function AppShell({
             <IconPulse />
           </span>
           <span className="text-sm font-semibold tracking-tight text-slate-100">
-            LeadPulse <span className="text-indigo-400">AI</span>
+            gdeck
           </span>
         </Link>
 
@@ -104,6 +104,15 @@ export default async function AppShell({
               ● Live mode — real sending enabled
             </div>
           )}
+
+          {process.env.APP_PASSWORD ? (
+            <a
+              href="/api/auth/logout"
+              className="block rounded-lg px-3 py-1.5 text-center text-[11px] text-slate-500 hover:bg-slate-900 hover:text-slate-300"
+            >
+              Sign out
+            </a>
+          ) : null}
         </div>
       </aside>
 

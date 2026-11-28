@@ -1,9 +1,10 @@
 /** Minimal RFC-822 builder for the Gmail API `raw` send path. */
 
-/** Generate our own RFC-5322 Message-ID so replies can be threaded back. */
-export function generateMessageId(namespace: string): string {
+/** Generate our own RFC-5322 Message-ID so replies can be threaded back.
+ *  Uses the sending mailbox's domain (falls back to gdeck.org). */
+export function generateMessageId(namespace: string, domain?: string): string {
   const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-  return `<lp-${namespace}-${id}@leadpulse.local>`;
+  return `<lp-${namespace}-${id}@${domain || "gdeck.org"}>`;
 }
 
 export function buildMime(opts: {
@@ -26,7 +27,7 @@ export function buildMime(opts: {
     "MIME-Version: 1.0",
     'Content-Type: text/plain; charset="UTF-8"',
     "Content-Transfer-Encoding: 8bit",
-    `X-Mailer: LeadPulseAI`,
+    `X-Mailer: gdeck`,
   ].filter(Boolean);
   return `${headers.join("\r\n")}\r\n\r\n${opts.text}`;
 }

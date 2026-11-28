@@ -230,7 +230,7 @@ export async function processSendQueue(
       }
 
       summary.attempted++;
-      const ourMessageId = generateMessageId("out");
+      const ourMessageId = generateMessageId("out", mailbox.email.split("@")[1] ?? undefined);
       try {
         const transport = transportForProvider(mailbox.provider);
         const result = await transport.send(

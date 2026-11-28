@@ -1,4 +1,4 @@
-// LeadPulse AI — Prisma schema (SQLite locally; switch provider to "postgresql"
+// gdeck — Prisma schema (SQLite locally; switch provider to "postgresql"
 // and update DATABASE_URL to move to Postgres/Supabase with no code changes).
 //
 // NOTE: the SQLite connector does not support Prisma enums, so all enums are

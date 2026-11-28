@@ -48,7 +48,7 @@ export async function POST(req: Request) {
     const body = await readJson<Body>(req);
 
     const provider = body.provider ?? "SANDBOX";
-    const email = body.email || (provider === "GMAIL_API" ? env.gmail.userEmail || "gmail-mailbox" : provider === "SMTP" ? env.smtp.user || env.smtp.from || "smtp-mailbox" : `sandbox-${Date.now()}@leadpulse.local`);
+    const email = body.email || (provider === "GMAIL_API" ? env.gmail.userEmail || "gmail-mailbox" : provider === "SMTP" ? env.smtp.user || env.smtp.from || "smtp-mailbox" : `sandbox-${Date.now()}@gdeck.org`);
 
     const mailbox = await db.mailbox.create({
       data: {

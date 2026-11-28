@@ -30,7 +30,7 @@ export default function LandingPage() {
             <IconPulse />
           </span>
           <span className="font-semibold tracking-tight text-slate-100">
-            LeadPulse <span className="text-indigo-400">AI</span>
+            gdeck
           </span>
         </div>
         <Link href="/dashboard" className="btn-secondary">
@@ -55,7 +55,7 @@ export default function LandingPage() {
           <span className="bg-gradient-to-r from-indigo-400 to-violet-400 bg-clip-text text-transparent"> Find them first.</span>
         </h1>
         <p className="mx-auto mt-5 max-w-2xl text-base text-slate-400">
-          LeadPulse AI finds businesses that need you right now, verifies their emails, sends short
+          gdeck finds businesses that need you right now, verifies their emails, sends short
           personalized outreach you approve, and pings you the moment someone says &ldquo;interested&rdquo; — all
           on a $0 AI budget until you scale.
         </p>
@@ -64,7 +64,7 @@ export default function LandingPage() {
             <IconRocket /> Start onboarding — 2 minutes
           </Link>
           <Link href="/dashboard" className="btn-secondary px-5 py-2.5">
-            Explore the demo
+            Open dashboard
           </Link>
         </div>
       </section>
@@ -82,7 +82,7 @@ export default function LandingPage() {
       </section>
 
       <footer className="mt-16 text-center text-xs text-slate-600">
-        LeadPulse AI — autonomous lead generation &amp; outreach · Next.js · Prisma · Gemini free tier
+        gdeck — autonomous lead generation &amp; outreach · Next.js · Prisma · Gemini free tier
       </footer>
     </div>
   );

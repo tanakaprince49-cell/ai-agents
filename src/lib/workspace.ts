@@ -39,9 +39,9 @@ export async function ensureDefaultWorkspace() {
   if (existing) return existing;
 
   const user = await db.user.upsert({
-    where: { email: "founder@leadpulse.local" },
+    where: { email: "founder@gdeck.org" },
     update: {},
-    create: { email: "founder@leadpulse.local", name: "Founder" },
+    create: { email: "founder@gdeck.org", name: "Founder" },
   });
 
   try {
@@ -63,7 +63,15 @@ export async function ensureDefaultWorkspace() {
   }
 }
 
+/** Sandbox mailbox is a DEMO/dev utility — never auto-created in production.
+ *  (You can still add one manually via Settings → Mailboxes for UI testing.) */
 export async function ensureSandboxMailbox(workspaceId: string) {
+  if (!env.demoMode) {
+    const existing = await db.mailbox.findFirst({
+      where: { workspaceId, provider: "SANDBOX" },
+    });
+    return existing; // null in production unless added manually
+  }
   const existing = await db.mailbox.findFirst({
     where: { workspaceId, provider: "SANDBOX" },
   });
@@ -74,7 +82,7 @@ export async function ensureSandboxMailbox(workspaceId: string) {
         workspaceId,
         provider: "SANDBOX",
         label: "Sandbox (no real emails)",
-        email: "sandbox@leadpulse.local",
+        email: "sandbox@gdeck.org",
         dailyLimit: env.mailboxDailyLimitDefault,
         isPrimary: true,
         status: "ACTIVE",

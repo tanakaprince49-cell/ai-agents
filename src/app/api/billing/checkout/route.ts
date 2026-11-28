@@ -22,7 +22,7 @@ export async function POST() {
         "line_items[0][quantity]": "1",
         success_url: `${origin}/settings?checkout=success`,
         cancel_url: `${origin}/settings?checkout=cancelled`,
-        customer_email: "founder@leadpulse.local",
+        customer_email: "founder@gdeck.org",
         "metadata[workspaceId]": ws.id,
       });
       const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {

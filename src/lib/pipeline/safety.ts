@@ -176,5 +176,5 @@ export async function sleepJitter(cfg: SafetyConfig, sandbox: boolean) {
 
 export function generateMessageId(namespace: string): string {
   const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-  return `<lp-${namespace}-${id}@leadpulse.local>`;
+  return `<lp-${namespace}-${id}@gdeck.org>`;
 }

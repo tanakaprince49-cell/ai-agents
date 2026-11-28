@@ -10,7 +10,7 @@ export class SandboxTransport implements MailTransport {
   readonly provider = "SANDBOX" as const;
 
   async send(req: SendRequest): Promise<SendResult> {
-    const messageId = `<sandbox-${crypto.randomBytes(8).toString("hex")}@leadpulse.local>`;
+    const messageId = `<sandbox-${crypto.randomBytes(8).toString("hex")}@gdeck.org>`;
     console.log(
       `\x1b[36m[sandbox]\x1b[0m would send → ${req.to}\n  subject: ${req.subject}\n  id: ${messageId}`,
     );

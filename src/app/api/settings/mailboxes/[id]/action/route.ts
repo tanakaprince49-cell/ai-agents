@@ -22,8 +22,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             withMailboxConfig(
               {
                 from: mailbox.email,
-                to: "preview@leadpulse.local",
-                subject: "[Sandbox] Test send from LeadPulse AI",
+                to: "preview@gdeck.org",
+                subject: "[Sandbox] Test send from gdeck",
                 text: "This sandbox email was never really sent — it only exists in the UI preview.",
                 messageId: generateMessageId("test"),
                 config: undefined,

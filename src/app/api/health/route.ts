@@ -10,7 +10,7 @@ export async function GET() {
     await db.$queryRaw`SELECT 1`;
     return NextResponse.json({
       ok: true,
-      service: "leadpulse-ai",
+      service: "gdeck-ai",
       demoMode: env.demoMode,
       aiProvider: resolveAiProviderName(),
       aiModel: resolveAiProviderName() === "gemini" ? env.geminiModel : "mock-1",

@@ -27,7 +27,7 @@ const TRIGGER_PATTERNS: { label: string; re: RegExp }[] = [
 ];
 
 const USER_AGENT =
-  "Mozilla/5.0 (compatible; LeadPulseAI/0.1; +https://leadpulse.local/bot)";
+  "Mozilla/5.0 (compatible; gdeck/0.1; +https://gdeck.org/bot)";
 
 async function fetchText(url: string, timeoutMs = 12_000): Promise<string> {
   const res = await fetch(url, {

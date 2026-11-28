@@ -68,7 +68,7 @@ function slackFormat(p: AlertPayload) {
       { type: "section", text: { type: "mrkdwn", text: `*Suggested reply:*\n${p.suggestedReply ?? "—"}` } },
       {
         type: "actions",
-        elements: [{ type: "button", text: { type: "plain_text", text: "Open LeadPulse" }, url: p.dashboardUrl }],
+        elements: [{ type: "button", text: { type: "plain_text", text: "Open gdeck" }, url: p.dashboardUrl }],
       },
     ],
   };
@@ -243,7 +243,7 @@ export async function dispatchTestAlert(workspaceId: string): Promise<ChannelRes
       buyingSignal: "Hiring an office manager (sample signal)",
     },
     intent: "POSITIVE_INTEREST",
-    summary: "This is a TEST alert from LeadPulse AI. If you can read this, the channel works!",
+    summary: "This is a TEST alert from gdeck. If you can read this, the channel works!",
     suggestedReply: "Test suggested reply — in a real alert this is AI-drafted for you to copy/send.",
     urgencyMinutes: 15,
     thread: [
