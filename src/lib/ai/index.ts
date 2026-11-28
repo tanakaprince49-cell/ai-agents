@@ -49,7 +49,7 @@ export async function extractIcp(input: {
 BUSINESS: ${input.businessName}
 WEBSITE CONTENT (may be a founder description if scraping was unavailable):
 """
-${truncate(input.websiteText, 6000)}
+${truncate(input.websiteText, 3000)}
 """
 TARGET LOCATION: ${input.location || "any"}
 TARGET NICHE: ${input.niche || "infer from the content"}

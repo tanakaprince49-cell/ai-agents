@@ -7,8 +7,10 @@ import { estimateTokens, sleep } from "@/lib/utils";
 
 const MAX_ATTEMPTS = 3;
 /** A single Gemini API call may never exceed this — an unbounded SDK call is
- *  what turns a slow Google response into a Vercel 504. */
-const CALL_TIMEOUT_MS = 20_000;
+ *  what turns a slow Google response into a Vercel 504. 45s still fits inside
+ *  the 60s route budget (scrape runs in parallel at ≤10s) while absorbing
+ *  free-tier queueing on Google's side. */
+const CALL_TIMEOUT_MS = 45_000;
 
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   return Promise.race([

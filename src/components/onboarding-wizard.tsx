@@ -109,31 +109,38 @@ export function OnboardingWizard() {
   const analyze = useCallback(async () => {
     setAnalyzing(true);
     setError(null);
-    try {
-      const json = await postJson(
-        "/api/onboarding/analyze",
-        {
-          websiteUrl: websiteUrl || undefined,
-          offerDescription: [
-            offerDescription,
-            differentiator ? `What makes us different: ${differentiator}` : "",
-          ]
-            .filter(Boolean)
-            .join("\n"),
-          location,
-          niche,
-        },
-        75_000,
-      );
-      if (json.businessName && !businessName) setBusinessName(json.businessName as string);
-      setScrapeOk((json.scrape as { ok?: boolean } | undefined)?.ok ?? null);
-      setExtraction(json.extraction as Extraction);
-      setQueriesText((((json.extraction as Extraction).searchQueries) ?? []).join("\n"));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setAnalyzing(false);
+    const payload = {
+      websiteUrl: websiteUrl || undefined,
+      offerDescription: [
+        offerDescription,
+        differentiator ? `What makes us different: ${differentiator}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      location,
+      niche,
+    };
+    // The free Gemini tier queues requests under load — auto-retry once on a
+    // timeout/edge error before bothering the user with a failure.
+    let lastError: unknown = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const json = await postJson("/api/onboarding/analyze", payload, 75_000);
+        if (json.businessName && !businessName) setBusinessName(json.businessName as string);
+        setScrapeOk((json.scrape as { ok?: boolean } | undefined)?.ok ?? null);
+        setExtraction(json.extraction as Extraction);
+        setQueriesText((((json.extraction as Extraction).searchQueries) ?? []).join("\n"));
+        lastError = null;
+        break;
+      } catch (err) {
+        lastError = err;
+        const msg = err instanceof Error ? err.message : "";
+        if (!/timed out|504|busy|Network error/i.test(msg) || attempt === 1) break;
+        await new Promise((r) => setTimeout(r, 3000));
+      }
     }
+    if (lastError) setError(lastError instanceof Error ? lastError.message : String(lastError));
+    setAnalyzing(false);
   }, [websiteUrl, offerDescription, differentiator, location, niche, businessName]);
 
   // Run the AI buyer-profile build automatically when the user reaches step 5.
@@ -491,6 +498,10 @@ export function OnboardingWizard() {
                 <p className="mt-1.5 max-w-md text-sm text-slate-600">
                   Reading your website, mapping your ideal customer, and writing live
                   buying-signal search queries.
+                </p>
+                <p className="mt-3 max-w-md text-xs text-slate-500">
+                  Google&apos;s free tier can queue requests for up to ~45 seconds — hang tight,
+                  we retry automatically.
                 </p>
               </div>
             ) : null}
