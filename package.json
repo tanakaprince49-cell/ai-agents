@@ -10,6 +10,9 @@
     "worker": "tsx src/worker/index.ts",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
+    "db:push:pg": "prisma db push --schema prisma/schema.postgres.prisma",
+    "db:seed:pg": "prisma generate --schema prisma/schema.postgres.prisma && tsx prisma/seed.ts",
+    "build:pg": "prisma generate --schema prisma/schema.postgres.prisma && next build",
     "db:studio": "prisma studio",
     "postinstall": "prisma generate",
     "typecheck": "tsc --noEmit"

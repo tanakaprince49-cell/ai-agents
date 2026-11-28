@@ -96,12 +96,66 @@ See [`.env.example`](./.env.example) for the full annotated list. Highlights:
 Stripe Checkout; in Demo Mode the $29 Starter upgrade is simulated locally so the
 flow is testable for free.
 
-## 📦 Deploying (single container)
+## 🚢 Deploying to Vercel (free tier)
+
+> **Why two schemas?** Vercel's serverless filesystem is **ephemeral** — a SQLite file would be wiped between
+> invocations. On Vercel you must use Postgres (free tiers: [Vercel Postgres](https://vercel.com/storage/postgres)
+> / Neon / Supabase). `prisma/schema.postgres.prisma` is the same schema with `provider = "postgresql"`, and the
+> cron scheduler replaces the local `node-cron` worker (serverless functions can't run background loops).
+
+### Step-by-step (≈10 minutes)
+
+1. **Create a free Postgres database** — in your Vercel dashboard: *Storage → Create Database → Postgres (Neon)*,
+   or create a free project at [neon.tech](https://neon.tech) / [supabase.com](https://supabase.com).
+   Copy the connection string (looks like `postgresql://user:pass@host/db?sslmode=require`).
+
+2. **Create the tables** from your machine (one-time):
+   ```bash
+   DATABASE_URL="postgresql://…" npm run db:push:pg
+   # optional demo data:
+   DATABASE_URL="postgresql://…" npm run db:seed:pg
+   ```
+
+3. **Import the repo** at [vercel.com/new](https://vercel.com/new) → pick `tanakaprince49-cell/ai-agents`.
+   The repo ships a `vercel.json` that sets the Build Command to `npm run build:pg` (generates the Prisma
+   client against the **Postgres** schema) and registers cron jobs — no manual config needed.
+
+4. **Set environment variables** (Project → Settings → Environment Variables):
+
+   | Variable | Value |
+   |---|---|
+   | `DATABASE_URL` | your Postgres connection string |
+   | `APP_URL` | `https://<your-project>.vercel.app` (used in alert links) |
+   | `APP_ENCRYPTION_KEY` | a long random string (encrypts mailbox credentials) |
+   | `DEMO_MODE` | `true` first, then `false` when a real mailbox is connected |
+   | `GEMINI_API_KEY` | optional — free key from [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
+   | `CRON_SECRET` | any random string — protects the cron GET endpoints |
+   | `BUSINESS_TIMEZONE` | e.g. `Africa/Harare` (sends happen inside business hours in this tz) |
+   | `GMAIL_*` / `SMTP_*` / `IMAP_*` / alert channel vars | optional, same meanings as `.env.example` |
+
+5. **Deploy**, then open the app and run onboarding. The default workspace is created automatically on first request.
+
+### How the pipeline runs on Vercel
+
+| Local (`npm run worker`) | On Vercel |
+|---|---|
+| inbox polling every 5 min | Cron → `GET /api/replies/poll` (daily on Hobby; set `"*/5 * * * *"` on Pro) |
+| send queue every 5 min | Cron → `GET /api/outreach/process` (same) |
+| discovery every 6 h | Click **Run Discovery Now** (or add a third cron on Pro) |
+| UI buttons | Always available — safe to trigger manually any time |
+
+### Honest caveats before going live
+- **No auth yet (MVP):** anyone with your URL can see the dashboard and trigger sends. Until you add auth,
+  use Vercel's *Deployment Protection* / share the URL privately, and keep `DEMO_MODE=true` while testing.
+- **Cron precision:** the Hobby plan runs each cron **once per day**; upgrade to Pro for 5-minute polling
+  (recommended for the 15-minute speed-to-lead promise).
+- Free Gemini tier works fine from serverless functions — the rate limiter is shared via the database.
+
+## 📦 Deploying to a VPS / single container (alternative)
 
 1. Set `DEMO_MODE=false`, add a real mailbox (Gmail OAuth or SMTP) and alerts in Settings.
-2. Use any Postgres/Supabase URL, set provider `"postgresql"` in `prisma/schema.prisma`.
-3. `npm run build && npm run start` for the app and `npm run worker` for the scheduler
-   (same container or a second service; Railway/Render/Fly both work).
+2. Use any Postgres URL (set provider `"postgresql"` in `prisma/schema.prisma`) — or keep SQLite locally on the VPS.
+3. `npm run build && npm run start` for the app and `npm run worker` for the scheduler (same container or a second service; Railway/Render/Fly both work).
 4. Warm up new mailboxes: keep caps low (10–15/day) for 2 weeks before raising toward 35–40.
 
 ## 🧱 Built with

@@ -1,0 +1,7 @@
+{
+  "buildCommand": "npm run build:pg",
+  "crons": [
+    { "path": "/api/replies/poll", "schedule": "0 8 * * *" },
+    { "path": "/api/outreach/process", "schedule": "0 13 * * *" }
+  ]
+}

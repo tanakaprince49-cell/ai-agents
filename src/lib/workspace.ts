@@ -44,16 +44,23 @@ export async function ensureDefaultWorkspace() {
     create: { email: "founder@leadpulse.local", name: "Founder" },
   });
 
-  return db.workspace.create({
-    data: {
-      name: "My Business",
-      slug: "main",
-      ownerUserId: user.id,
-      planTier: PlanTier.FREE_TRIAL,
-      monthlyLeadQuota: 50,
-      settings: JSON.stringify({}),
-    },
-  });
+  try {
+    return await db.workspace.create({
+      data: {
+        name: "My Business",
+        slug: "main",
+        ownerUserId: user.id,
+        planTier: PlanTier.FREE_TRIAL,
+        monthlyLeadQuota: 50,
+        settings: JSON.stringify({}),
+      },
+    });
+  } catch {
+    // Serverless race: another concurrent request created it first.
+    const created = await db.workspace.findFirst({ orderBy: { createdAt: "asc" } });
+    if (created) return created;
+    throw new Error("Could not create or find the default workspace");
+  }
 }
 
 export async function ensureSandboxMailbox(workspaceId: string) {
@@ -61,17 +68,25 @@ export async function ensureSandboxMailbox(workspaceId: string) {
     where: { workspaceId, provider: "SANDBOX" },
   });
   if (existing) return existing;
-  return db.mailbox.create({
-    data: {
-      workspaceId,
-      provider: "SANDBOX",
-      label: "Sandbox (no real emails)",
-      email: "sandbox@leadpulse.local",
-      dailyLimit: env.mailboxDailyLimitDefault,
-      isPrimary: true,
-      status: "ACTIVE",
-    },
-  });
+  try {
+    return await db.mailbox.create({
+      data: {
+        workspaceId,
+        provider: "SANDBOX",
+        label: "Sandbox (no real emails)",
+        email: "sandbox@leadpulse.local",
+        dailyLimit: env.mailboxDailyLimitDefault,
+        isPrimary: true,
+        status: "ACTIVE",
+      },
+    });
+  } catch {
+    const created = await db.mailbox.findFirst({
+      where: { workspaceId, provider: "SANDBOX" },
+    });
+    if (created) return created;
+    throw new Error("Could not create or find the sandbox mailbox");
+  }
 }
 
 /** Monthly lead-quota bookkeeping (FREE_TRIAL 50 / STARTER_29 500). */

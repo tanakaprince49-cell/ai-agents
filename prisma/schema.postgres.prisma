@@ -1,0 +1,201 @@
+// LeadPulse AI — Prisma schema (PostgreSQL variant for serverless hosts (Vercel/Railway). Selected automatically by npm run build:pg
+// and update DATABASE_URL to move to Postgres/Supabase with no code changes).
+//
+// NOTE: the SQLite connector does not support Prisma enums, so all enums are
+// String fields constrained by the shared constants in src/lib/enums.ts:
+//   PlanTier:            FREE_TRIAL | STARTER_29
+//   ApprovalMode:        APPROVAL | AUTOPILOT
+//   CampaignStatus:      DRAFT | ACTIVE | PAUSED | COMPLETED
+//   LeadStatus:          DISCOVERED | QUALIFIED | VERIFIED | QUEUED | CONTACTED
+//                        | REPLIED | HOT | SUPPRESSED | DISCARDED
+//   VerificationStatus:  PENDING | VALID | RISKY | INVALID | SUPPRESSED
+//   MailboxProvider:     GMAIL_API | SMTP | SANDBOX
+//   MailboxStatus:       ACTIVE | PAUSED
+//   MessageDirection:    OUTBOUND | INBOUND
+//   MessageStatus:       DRAFT | PENDING_APPROVAL | QUEUED | SENT | FAILED | CANCELLED
+//   IntentCategory:      POSITIVE_INTEREST | OBJECTION_OR_QUESTION | TIMING_LATER
+//                        | UNSUBSCRIBE_OPT_OUT | BOUNCE_OR_OOO | UNKNOWN
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id         String      @id @default(cuid())
+  email      String      @unique
+  name       String?
+  createdAt  DateTime    @default(now())
+  workspaces Workspace[] @relation("Owner")
+}
+
+model Workspace {
+  id                   String             @id @default(cuid())
+  name                 String
+  slug                 String             @unique
+  owner                User               @relation("Owner", fields: [ownerUserId], references: [id])
+  ownerUserId          String
+  planTier             String             @default("FREE_TRIAL")
+  monthlyLeadQuota     Int                @default(50)
+  leadsUsedThisMonth   Int                @default(0)
+  quotaPeriodStart     DateTime           @default(now())
+  stripeCustomerId     String?
+  stripeSubscriptionId String?
+  settings             String?
+  createdAt            DateTime           @default(now())
+  campaigns            Campaign[]
+  leads                Lead[]
+  mailboxes            Mailbox[]
+  messages             OutreachMessage[]
+  alerts               LeadReplyAlert[]
+  suppressions         SuppressionEntry[]
+  usageLogs            AIUsageLog[]
+}
+
+model Campaign {
+  id               String            @id @default(cuid())
+  workspace        Workspace         @relation(fields: [workspaceId], references: [id])
+  workspaceId      String
+  businessName     String
+  websiteUrl       String?
+  location         String?
+  niche            String?
+  offerSummary     String
+  valueProposition String?
+  icp              String?
+  searchQueries    String?
+  senderName       String?
+  senderCompany    String?
+  approvalMode     String            @default("APPROVAL")
+  status           String            @default("DRAFT")
+  lastDiscoveryAt  DateTime?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  leads            Lead[]
+  messages         OutreachMessage[]
+}
+
+model Lead {
+  id                 String    @id @default(cuid())
+  workspace          Workspace @relation(fields: [workspaceId], references: [id])
+  workspaceId        String
+  campaign           Campaign? @relation(fields: [campaignId], references: [id])
+  campaignId         String?
+  companyName        String
+  domain             String?
+  contactName        String?
+  email              String?
+  sourceUrl          String?
+  buyingSignal       String?
+  fitScore           Int       @default(0)
+  verificationStatus String    @default("PENDING")
+  verificationReason String?
+  status             String    @default("DISCOVERED")
+  rawContext         String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  messages           OutreachMessage[]
+  alerts             LeadReplyAlert[]
+
+  @@unique([workspaceId, domain])
+  @@unique([workspaceId, email])
+  @@index([workspaceId, status])
+}
+
+model Mailbox {
+  id            String            @id @default(cuid())
+  workspace     Workspace         @relation(fields: [workspaceId], references: [id])
+  workspaceId   String
+  provider      String
+  label         String
+  email         String
+  config        String?
+  dailyLimit    Int               @default(35)
+  sentToday     Int               @default(0)
+  sentTodayDate DateTime?
+  sentTotal     Int               @default(0)
+  bounceCount   Int               @default(0)
+  lastPollAt    DateTime?
+  status        String            @default("ACTIVE")
+  isPrimary     Boolean           @default(false)
+  createdAt     DateTime          @default(now())
+  messages      OutreachMessage[]
+
+  @@unique([workspaceId, email])
+}
+
+model OutreachMessage {
+  id          String     @id @default(cuid())
+  workspace   Workspace  @relation(fields: [workspaceId], references: [id])
+  workspaceId String
+  lead        Lead?      @relation(fields: [leadId], references: [id])
+  leadId      String?
+  campaign    Campaign?  @relation(fields: [campaignId], references: [id])
+  campaignId  String?
+  mailbox     Mailbox?   @relation(fields: [mailboxId], references: [id])
+  mailboxId   String?
+  direction   String
+  subject     String?
+  body        String
+  headers     String?
+  threadId    String?
+  status      String
+  aiDraft     Boolean    @default(false)
+  error       String?
+  sentAt      DateTime?
+  createdAt   DateTime   @default(now())
+  alerts      LeadReplyAlert[]
+
+  @@index([workspaceId, status])
+  @@index([leadId, direction])
+}
+
+model LeadReplyAlert {
+  id             String           @id @default(cuid())
+  workspace      Workspace        @relation(fields: [workspaceId], references: [id])
+  workspaceId    String
+  lead           Lead?            @relation(fields: [leadId], references: [id])
+  leadId         String?
+  message        OutreachMessage? @relation(fields: [messageId], references: [id])
+  messageId      String?
+  intentCategory String
+  summary        String
+  suggestedReply String?
+  transcript     String?
+  urgencyMinutes Int              @default(15)
+  channelResults String?
+  alertedAt      DateTime         @default(now())
+  acknowledgedAt DateTime?
+}
+
+model SuppressionEntry {
+  id          String     @id @default(cuid())
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id])
+  workspaceId String?
+  email       String
+  domain      String?
+  reason      String
+  createdAt   DateTime   @default(now())
+
+  @@unique([email])
+}
+
+model AIUsageLog {
+  id             String     @id @default(cuid())
+  workspace      Workspace? @relation(fields: [workspaceId], references: [id])
+  workspaceId    String?
+  provider       String     @default("gemini")
+  model          String
+  operation      String
+  tokensEstimate Int        @default(0)
+  status         String     @default("OK")
+  error          String?
+  latencyMs      Int?
+  createdAt      DateTime   @default(now())
+
+  @@index([createdAt])
+}
