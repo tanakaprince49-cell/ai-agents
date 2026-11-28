@@ -17,19 +17,24 @@ type Body = {
 /** Final onboarding step: scrape the owner's site and run AI ICP extraction. */
 export async function POST(req: Request) {
   try {
-    await ensureDefaultWorkspace();
     const body = await readJson<Body>(req);
+
+    // Run the two biggest cold-start costs concurrently instead of stacking
+    // them: the website scrape and the database workspace bootstrap.
+    const scrapePromise = body.websiteUrl
+      ? scrapeSite(body.websiteUrl)
+      : Promise.resolve(null);
+    const [, profile] = await Promise.all([ensureDefaultWorkspace(), scrapePromise]);
 
     let businessName = "";
     let websiteText = (body.offerDescription ?? "").trim();
     let scrapeOk = false;
     let scrapeError: string | undefined;
 
-    if (body.websiteUrl) {
-      const profile = await scrapeSite(body.websiteUrl);
+    if (profile) {
       scrapeOk = profile.ok;
       scrapeError = profile.error;
-      businessName = profile.businessName || domainFromUrl(body.websiteUrl);
+      businessName = profile.businessName || domainFromUrl(body.websiteUrl!);
       if (profile.ok) {
         websiteText = [
           `Title: ${profile.title}`,

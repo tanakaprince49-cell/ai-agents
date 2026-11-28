@@ -64,6 +64,7 @@ Tasks:
     system: SYSTEM_BASE,
     prompt,
     temperature: 0.5,
+    maxOutputTokens: 1400,
   });
 
   const d = res.data;
@@ -122,6 +123,7 @@ Rules:
     system: SYSTEM_BASE,
     prompt,
     temperature: 0.2,
+    maxOutputTokens: 1500,
   });
 
   const byId = new Map<string, ScoreOutput>();
@@ -196,6 +198,7 @@ STRICT RULES for every email:
     system: SYSTEM_BASE,
     prompt,
     temperature: 0.7,
+    maxOutputTokens: 1800,
   });
 
   const byId = new Map<string, DraftOutput>();
@@ -261,6 +264,7 @@ Also write: (a) a 1-2 sentence summary for the business owner, (b) a short human
     system: SYSTEM_BASE,
     prompt,
     temperature: 0.2,
+    maxOutputTokens: 700,
   });
 
   const d = res.data;

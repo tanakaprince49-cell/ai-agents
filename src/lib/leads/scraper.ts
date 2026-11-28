@@ -29,7 +29,7 @@ const TRIGGER_PATTERNS: { label: string; re: RegExp }[] = [
 const USER_AGENT =
   "Mozilla/5.0 (compatible; gdeck/0.1; +https://gdeck.org/bot)";
 
-async function fetchText(url: string, timeoutMs = 8_000): Promise<string> {
+async function fetchText(url: string, timeoutMs = 6_000): Promise<string> {
   const res = await fetch(url, {
     headers: { "User-Agent": USER_AGENT, Accept: "text/html" },
     redirect: "follow",
@@ -61,7 +61,7 @@ export async function scrapeSite(rawUrl: string): Promise<SiteProfile> {
   } catch (err) {
     // try plain http fallback (some small-business sites have no TLS)
     try {
-      if (url.startsWith("https://")) html = await fetchText(url.replace("https://", "http://"), 5_000);
+      if (url.startsWith("https://")) html = await fetchText(url.replace("https://", "http://"), 4_000);
     } catch {
       profile.error = err instanceof Error ? err.message : String(err);
       return profile;

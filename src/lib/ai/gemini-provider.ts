@@ -6,6 +6,18 @@ import type { AIProvider, GenerateJSONRequest, GenerateJSONResult } from "@/lib/
 import { estimateTokens, sleep } from "@/lib/utils";
 
 const MAX_ATTEMPTS = 3;
+/** A single Gemini API call may never exceed this — an unbounded SDK call is
+ *  what turns a slow Google response into a Vercel 504. */
+const CALL_TIMEOUT_MS = 20_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_resolve, reject) =>
+      setTimeout(() => reject(new Error(`${label} timed out after ${ms / 1000}s`)), ms),
+    ),
+  ]);
+}
 
 /**
  * Model fallback chain. Google retires Flash models periodically (e.g.
@@ -56,16 +68,20 @@ export class GeminiProvider implements AIProvider {
       const model = candidates[candidateIndex];
       try {
         await acquireAiSlot();
-        const response = await this.client.models.generateContent({
-          model,
-          contents: req.prompt,
-          config: {
-            systemInstruction: req.system || undefined,
-            temperature: req.temperature ?? 0.4,
-            responseMimeType: "application/json",
-            maxOutputTokens: req.maxOutputTokens ?? 2048,
-          },
-        });
+        const response = await withTimeout(
+          this.client.models.generateContent({
+            model,
+            contents: req.prompt,
+            config: {
+              systemInstruction: req.system || undefined,
+              temperature: req.temperature ?? 0.4,
+              responseMimeType: "application/json",
+              maxOutputTokens: req.maxOutputTokens ?? 2048,
+            },
+          }),
+          CALL_TIMEOUT_MS,
+          "Gemini request",
+        );
 
         let text = "";
         try {
