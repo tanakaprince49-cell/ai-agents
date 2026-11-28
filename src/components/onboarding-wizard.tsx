@@ -511,10 +511,6 @@ export function OnboardingWizard() {
                   Reading your website, mapping your ideal customer, and writing live
                   buying-signal search queries.
                 </p>
-                <p className="mt-3 max-w-md text-xs text-slate-500">
-                  Google&apos;s free tier can queue requests for up to ~45 seconds — hang tight,
-                  we retry automatically.
-                </p>
               </div>
             ) : null}
 
