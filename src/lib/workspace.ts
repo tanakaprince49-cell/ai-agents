@@ -1,5 +1,6 @@
 import { MessageStatus, PlanTier } from "@/lib/enums";
 import { db } from "@/lib/db";
+import { SESSION_COOKIE, verifySessionValue } from "@/lib/session";
 
 export type AlertChannels = {
   email?: { to: string };
@@ -43,10 +44,77 @@ export function getWorkspaceSettings(workspace: {
   return parseJsonField<WorkspaceSettings>(workspace.settings, {});
 }
 
-/** Single-tenant-by-default bootstrap: returns the first workspace, creating a
- *  default owner + workspace on first run. Multi-tenant: swap this for a
- *  session-aware lookup once auth is added. */
+function slugify(email: string): string {
+  return (
+    email
+      .split("@")[0]
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 24) || "user"
+  );
+}
+
+/** Every signed-in Google account gets its OWN workspace — created on first
+ *  sign-in. This is what isolates each user's campaigns, leads, and mailboxes. */
+export async function ensureWorkspaceForEmail(email: string, name?: string | null) {
+  const normalized = email.trim().toLowerCase();
+  const user = await db.user.upsert({
+    where: { email: normalized },
+    update: name ? { name } : {},
+    create: { email: normalized, name: name ?? null },
+  });
+
+  const existing = await db.workspace.findFirst({
+    where: { ownerUserId: user.id },
+    orderBy: { createdAt: "asc" },
+  });
+  if (existing) return existing;
+
+  const slug = `${slugify(normalized)}-${Math.random().toString(36).slice(2, 8)}`;
+  try {
+    return await db.workspace.create({
+      data: {
+        name: name ? `${name}'s Workspace` : "My Business",
+        slug,
+        ownerUserId: user.id,
+        planTier: PlanTier.FREE_TRIAL,
+        monthlyLeadQuota: 50,
+        settings: JSON.stringify({}),
+      },
+    });
+  } catch {
+    // Concurrent first sign-in: another request created it first.
+    const created = await db.workspace.findFirst({
+      where: { ownerUserId: user.id },
+      orderBy: { createdAt: "asc" },
+    });
+    if (created) return created;
+    throw new Error("Could not create or find the user workspace");
+  }
+}
+
+/** Email of the currently signed-in Google user, or null when there is no
+ *  request scope (background worker, scripts, one-off crons). */
+async function currentSessionEmail(): Promise<string | null> {
+  try {
+    const { cookies } = await import("next/headers");
+    const value = cookies().get(SESSION_COOKIE)?.value;
+    const identity = await verifySessionValue(value);
+    if (identity?.startsWith("google:")) return identity.slice("google:".length);
+  } catch {
+    // Outside a request scope (worker/seed) or no valid session.
+  }
+  return null;
+}
+
+/** Returns the workspace for the signed-in user, creating it on first login.
+ *  Falls back to the first workspace only when there is no session at all
+ *  (background worker, CLI scripts). */
 export async function ensureDefaultWorkspace() {
+  const email = await currentSessionEmail();
+  if (email) return ensureWorkspaceForEmail(email);
+
   const existing = await db.workspace.findFirst({
     orderBy: { createdAt: "asc" },
   });
@@ -70,11 +138,17 @@ export async function ensureDefaultWorkspace() {
       },
     });
   } catch {
-    // Serverless race: another concurrent request created it first.
     const created = await db.workspace.findFirst({ orderBy: { createdAt: "asc" } });
     if (created) return created;
     throw new Error("Could not create or find the default workspace");
   }
+}
+
+/** All workspaces — used by the worker and Vercel Cron, which run outside
+ *  any user session and must process every tenant. */
+export async function listWorkspaceIds(): Promise<string[]> {
+  const rows = await db.workspace.findMany({ select: { id: true } });
+  return rows.map((r) => r.id);
 }
 
 /** Monthly lead-quota bookkeeping (FREE_TRIAL 50 / STARTER_29 500). */

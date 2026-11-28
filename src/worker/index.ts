@@ -15,7 +15,7 @@ import "dotenv/config";
 import cron from "node-cron";
 import { env } from "../lib/env";
 import { db } from "../lib/db";
-import { ensureDefaultWorkspace } from "../lib/workspace";
+import { listWorkspaceIds } from "../lib/workspace";
 import { pollWorkspaceInbox } from "../lib/inbox/poller";
 import { processSendQueue } from "../lib/pipeline/outreach";
 import { draftForLeads } from "../lib/pipeline/outreach";
@@ -38,16 +38,9 @@ async function resetDailyCounters(workspaceId: string) {
   }
 }
 
-async function runCycle() {
-  if (running) {
-    console.log("[worker] previous cycle still running — skipping");
-    return;
-  }
-  running = true;
-  const startedAt = Date.now();
-  try {
-    const ws = await ensureDefaultWorkspace();
-    await resetDailyCounters(ws.id);
+async function runWorkspaceCycle(workspaceId: string) {
+  const ws = { id: workspaceId };
+  await resetDailyCounters(ws.id);
 
     // 1. Poll inboxes for replies → classify → alerts
     const poll = await pollWorkspaceInbox(ws.id);
@@ -104,7 +97,28 @@ async function runCycle() {
       }
     }
 
-    console.log(`[worker] cycle complete in ${((Date.now() - startedAt) / 1000).toFixed(1)}s`);
+  console.log(`[worker] workspace ${workspaceId} cycle done`);
+}
+
+async function runCycle() {
+  if (running) {
+    console.log("[worker] previous cycle still running — skipping");
+    return;
+  }
+  running = true;
+  const startedAt = Date.now();
+  try {
+    const ids = await listWorkspaceIds();
+    for (const id of ids) {
+      try {
+        await runWorkspaceCycle(id);
+      } catch (err) {
+        console.error(`[worker] cycle error for workspace ${id}:`, err);
+      }
+    }
+    console.log(
+      `[worker] cycle complete across ${ids.length} workspace(s) in ${((Date.now() - startedAt) / 1000).toFixed(1)}s`,
+    );
   } catch (err) {
     console.error("[worker] cycle error:", err);
   } finally {

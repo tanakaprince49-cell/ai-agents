@@ -7,7 +7,7 @@ import {
   sessionCookieOptions,
 } from "@/lib/session";
 import { db } from "@/lib/db";
-import { ensureDefaultWorkspace, getWorkspaceSettings } from "@/lib/workspace";
+import { ensureWorkspaceForEmail, getWorkspaceSettings } from "@/lib/workspace";
 
 export const dynamic = "force-dynamic";
 
@@ -86,9 +86,9 @@ export async function GET(req: NextRequest) {
     return loginRedirect(origin, `${email} is not on the gdeck allowlist (AUTH_ALLOWED_EMAILS)`);
   }
 
-  // Persist the Google identity into the workspace profile (first sign-in),
-  // and route brand-new users through the /welcome onboarding.
-  const ws = await ensureDefaultWorkspace();
+  // Persist the Google identity into THIS user's workspace (created on first
+  // sign-in), and route brand-new users through the /welcome onboarding.
+  const ws = await ensureWorkspaceForEmail(email, googleName);
   const settings = getWorkspaceSettings(ws);
   const profile = {
     ...(settings.profile ?? {}),
@@ -99,11 +99,6 @@ export async function GET(req: NextRequest) {
   await db.workspace.update({
     where: { id: ws.id },
     data: { settings: JSON.stringify({ ...settings, profile }) },
-  });
-  await db.user.upsert({
-    where: { email },
-    update: googleName ? { name: googleName } : {},
-    create: { email, name: googleName ?? null },
   });
 
   const destination = profile.onboardedAt ? "/dashboard" : "/welcome";
