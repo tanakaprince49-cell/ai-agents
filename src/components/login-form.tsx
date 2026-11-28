@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { Lock } from "lucide-react";
-import { EASE_LIQUID, LiquidOrbBackdrop } from "@/components/motion-primitives";
+import { CoolBlueWindBackdrop, EASE_LIQUID } from "@/components/motion-primitives";
 
 export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
   const router = useRouter();
@@ -40,7 +40,7 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
 
   return (
     <div className="relative flex min-h-screen w-full items-center justify-center px-6">
-      <LiquidOrbBackdrop />
+      <CoolBlueWindBackdrop />
       <motion.div
         initial={{ opacity: 0, y: 16, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
