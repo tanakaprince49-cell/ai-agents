@@ -73,7 +73,7 @@ export function SidebarNav({
         className="mb-7 flex items-center gap-2.5 px-2.5 py-1"
       >
         <img
-          src="/images/gdeck-logo.jpg"
+          src="/images/gdeck-logo.png"
           alt="gdeck logo"
           referrerPolicy="no-referrer"
           className="h-8 w-8 rounded-lg border border-blue-100 object-cover shadow-sm"
@@ -185,7 +185,7 @@ export function SidebarNav({
       <header className="glass-surface sticky top-0 z-30 flex items-center justify-between border-x-0 border-t-0 border-b border-blue-100/80 px-4 py-3 lg:hidden">
         <Link href="/" className="flex items-center gap-2 whitespace-nowrap shrink-0">
           <img
-            src="/images/gdeck-logo.jpg"
+            src="/images/gdeck-logo.png"
             alt="gdeck logo"
             referrerPolicy="no-referrer"
             className="h-7 w-7 rounded-md border border-blue-100 object-cover"

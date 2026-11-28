@@ -49,7 +49,7 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
       >
         <div className="mb-8 flex flex-col items-center text-center">
           <img
-            src="/images/gdeck-logo.jpg"
+            src="/images/gdeck-logo.png"
             alt="gdeck logo"
             referrerPolicy="no-referrer"
             className="mb-3 h-12 w-12 rounded-2xl border border-blue-100 object-cover shadow-glass"

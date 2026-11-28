@@ -80,7 +80,7 @@ export function LandingClient({
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-8 px-6 py-3.5">
           <Link href="/" className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
             <img
-              src="/images/gdeck-logo.jpg"
+              src="/images/gdeck-logo.png"
               alt="gdeck logo"
               referrerPolicy="no-referrer"
               className="h-8 w-8 rounded-lg border border-blue-100 object-cover shadow-sm"
@@ -521,7 +521,7 @@ export function LandingClient({
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 text-xs text-slate-500">
           <div className="flex items-center gap-2">
             <img
-              src="/images/gdeck-logo.jpg"
+              src="/images/gdeck-logo.png"
               alt="gdeck"
               referrerPolicy="no-referrer"
               className="h-5 w-5 rounded object-cover"

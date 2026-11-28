@@ -7,8 +7,12 @@ export const metadata: Metadata = {
   description:
     "Identify high-intent buyers, verify decision-maker emails, send personalized outreach you approve, and close interested replies faster.",
   icons: {
-    icon: [{ url: "/images/gdeck-logo.jpg", type: "image/jpeg" }],
-    apple: [{ url: "/images/gdeck-logo.jpg", type: "image/jpeg" }],
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/images/gdeck-logo.png", type: "image/png", sizes: "256x256" },
+    ],
+    shortcut: ["/favicon.ico"],
+    apple: [{ url: "/images/gdeck-logo.png", type: "image/png" }],
   },
 };
 
