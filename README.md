@@ -33,7 +33,7 @@ Open **http://localhost:3000** → you land in **Demo Mode** (`DEMO_MODE=true`):
   reply → Gemini-style classification → instant owner alert flow end-to-end.
 
 > Add your free Gemini key to `.env` (`GEMINI_API_KEY=…`) at any time to switch
-> from Mock AI to real `gemini-2.5-flash` calls — no code changes. Get a key at
+> from Mock AI to real `gemini-3.8-flash` calls — no code changes. Get a key at
 > [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
 
 ---
@@ -55,7 +55,7 @@ Open **http://localhost:3000** → you land in **Demo Mode** (`DEMO_MODE=true`):
 - **Exponential backoff** (2s→32s) on `HTTP 429 / RESOURCE_EXHAUSTED`.
 - **Batching**: scoring = 5–10 prospects/call, drafting = 5 emails/call.
 - **Privacy**: prompts only ever contain public website data — never passwords, tokens, or mailbox credentials (those are AES-256-GCM encrypted at rest).
-- **1-line provider swap**: `AI_PROVIDER=gemini|mock` (auto-detected), `GEMINI_MODEL=gemini-2.5-flash|…`.
+- **1-line provider swap**: `AI_PROVIDER=gemini|mock` (auto-detected), `GEMINI_MODEL=gemini-3.8-flash|…`.
 
 ---
 

@@ -8,6 +8,25 @@ import { estimateTokens, sleep } from "@/lib/utils";
 const MAX_ATTEMPTS = 5;
 
 /**
+ * Model fallback chain. Google retires Flash models periodically (e.g.
+ * gemini-2.5-flash became unavailable to new API keys in late 2026). If the
+ * configured model returns NOT_FOUND, the provider walks this list and pins
+ * the first model that works for the lifetime of the process.
+ */
+const MODEL_FALLBACKS = ["gemini-3.8-flash", "gemini-flash-latest", "gemini-2.5-flash"];
+
+function isModelUnavailable(err: unknown): boolean {
+  const text = `${(err as { message?: string })?.message ?? ""}`.toLowerCase();
+  return (
+    text.includes("not_found") ||
+    text.includes("no longer available") ||
+    text.includes("is not available") ||
+    text.includes("does not exist") ||
+    text.includes("not found for api version")
+  );
+}
+
+/**
  * Gemini provider built on the official @google/genai SDK, tuned for the
  * FREE TIER: every call goes through the shared rate limiter, and HTTP 429 /
  * RESOURCE_EXHAUSTED responses are retried with exponential backoff.
@@ -15,20 +34,30 @@ const MAX_ATTEMPTS = 5;
 export class GeminiProvider implements AIProvider {
   readonly name = "gemini";
   private client: GoogleGenAI;
+  private activeModel: string | null = null;
 
   constructor(apiKey: string, private model: string) {
     this.client = new GoogleGenAI({ apiKey });
   }
 
+  private modelCandidates(): string[] {
+    const pinned = this.activeModel ?? this.model;
+    return [pinned, ...MODEL_FALLBACKS.filter((m) => m !== pinned)];
+  }
+
   async generateJSON<T>(req: GenerateJSONRequest): Promise<GenerateJSONResult<T>> {
     const started = Date.now();
     let lastError: unknown;
+    const candidates = this.modelCandidates();
+    let candidateIndex = 0;
+    const totalAttempts = MAX_ATTEMPTS + candidates.length;
 
-    for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    for (let attempt = 0; attempt < totalAttempts; attempt++) {
+      const model = candidates[candidateIndex];
       try {
         await acquireAiSlot();
         const response = await this.client.models.generateContent({
-          model: this.model,
+          model,
           contents: req.prompt,
           config: {
             systemInstruction: req.system || undefined,
@@ -51,31 +80,44 @@ export class GeminiProvider implements AIProvider {
           (response.usageMetadata?.totalTokenCount as number | undefined) ??
           estimateTokens(req.prompt + text);
 
+        // Pin the working model for all subsequent calls.
+        this.activeModel = model;
+        if (model !== this.model) {
+          console.warn(`[gemini] configured model "${this.model}" unavailable — using "${model}"`);
+        }
+
         await logAiUsage({
-          model: this.model,
+          model,
           operation: req.task,
           tokensEstimate: tokens,
           status: "OK",
           latencyMs: Date.now() - started,
         });
 
-        return { data, model: this.model, tokensUsed: tokens };
+        return { data, model, tokensUsed: tokens };
       } catch (err) {
         lastError = err;
-        const rateLimited = isRateLimitError(err);
+        const modelGone = isModelUnavailable(err) && candidateIndex < candidates.length - 1;
         await logAiUsage({
-          model: this.model,
+          model,
           operation: req.task,
           tokensEstimate: 0,
-          status: rateLimited ? "RATE_LIMITED" : "ERROR",
+          status: modelGone ? "ERROR" : isRateLimitError(err) ? "RATE_LIMITED" : "ERROR",
           error: errorMessage(err),
           latencyMs: Date.now() - started,
         });
-        if (!rateLimited || attempt === MAX_ATTEMPTS - 1) break;
+        if (modelGone) {
+          candidateIndex++;
+          continue; // try the next model in the chain immediately
+        }
+        const rateLimited = isRateLimitError(err);
+        if (!rateLimited || attempt >= totalAttempts - 1) break;
         // Exponential backoff: 2s, 4s, 8s, 16s (+ jitter)
         await sleep(2 ** (attempt + 1) * 1000 + Math.random() * 800);
       }
     }
-    throw lastError instanceof Error ? lastError : new Error(String(lastError));
+    throw lastError instanceof Error
+      ? lastError
+      : new Error(String(lastError));
   }
 }

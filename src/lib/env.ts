@@ -21,7 +21,7 @@ export const env = {
   // AI engine
   aiProvider: str("AI_PROVIDER") as "" | "gemini" | "mock",
   geminiApiKey: str("GEMINI_API_KEY"),
-  geminiModel: str("GEMINI_MODEL", "gemini-2.5-flash"),
+  geminiModel: str("GEMINI_MODEL", "gemini-3.8-flash"),
   geminiRpmLimit: Math.max(1, num("GEMINI_RPM_LIMIT", 10)),
   geminiRpdLimit: Math.max(1, num("GEMINI_RPD_LIMIT", 1000)),
   qualifyThreshold: num("QUALIFY_THRESHOLD", 65),
