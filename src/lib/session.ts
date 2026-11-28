@@ -102,10 +102,12 @@ export function googleAuthConfigured(): boolean {
   return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 }
 
-/** Google OAuth: is this email allowed into the dashboard? */
+/** Google OAuth: open sign-up — anyone with a Google account can join.
+ *  To run a private instance, set AUTH_ALLOWED_EMAILS to a comma-separated
+ *  allowlist and only those emails get in. Empty/unset = open to everyone. */
 export function isEmailAllowed(email: string): boolean {
   const raw = (process.env.AUTH_ALLOWED_EMAILS ?? "").trim();
-  if (!raw) return false; // fail closed — configure AUTH_ALLOWED_EMAILS
+  if (!raw) return true; // open sign-up
   const allowed = raw
     .split(",")
     .map((e) => e.trim().toLowerCase())

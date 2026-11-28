@@ -75,7 +75,7 @@ export async function GET(req: NextRequest) {
     return loginRedirect(origin, "Google account has no verified email address");
   }
 
-  // Fail closed: only explicitly allowed emails may enter the dashboard.
+  // Open sign-up by default; if AUTH_ALLOWED_EMAILS is set, enforce it.
   if (!isEmailAllowed(email)) {
     return loginRedirect(origin, `${email} is not on the gdeck allowlist (AUTH_ALLOWED_EMAILS)`);
   }

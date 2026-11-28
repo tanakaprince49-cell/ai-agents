@@ -92,7 +92,7 @@ Local development uses the same production code path — you need real `GEMINI_A
 1. **Google sign-in ("Sign in with Google")** — create an **OAuth 2.0 Client ID (Web application)**:
    - Google Cloud Console → *APIs & Services → Credentials → Create Credentials → OAuth client ID* → Web application
    - Authorized redirect URI: `https://gdeck.org/api/auth/google/callback` (plus `http://localhost:3000/api/auth/google/callback` for dev)
-   - Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `AUTH_ALLOWED_EMAILS=you@gmail.com` (fail-closed allowlist)
+   - Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` — sign-up is open to everyone by default. To run a private instance, optionally set `AUTH_ALLOWED_EMAILS=you@gmail.com,…`
    - Sign-in button appears automatically at `/login`; the flow verifies CSRF state, exchanges the code, checks the allowlist, and issues a 30-day HMAC-signed session cookie.
    - ⚠️ A Firebase **service account** JSON cannot perform user login — only an OAuth Client ID works. Never ship service-account keys in an app.
 2. ~~Password gate~~ — the dashboard is Google sign-in only. (`APP_PASSWORD` is still honored by the middleware as a legacy gate but no login form is shown.)
