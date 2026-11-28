@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { AnimatedBar, GlassCardMotion, GlassFadeIn } from "@/components/motion-primitives";
 
 export function Badge({
   children,
@@ -10,17 +11,17 @@ export function Badge({
   className?: string;
 }) {
   const tones: Record<string, string> = {
-    slate: "bg-slate-800 text-slate-300 border-slate-700",
-    indigo: "bg-indigo-950/60 text-indigo-300 border-indigo-800/60",
-    emerald: "bg-emerald-950/60 text-emerald-300 border-emerald-800/60",
-    amber: "bg-amber-950/60 text-amber-300 border-amber-800/60",
-    rose: "bg-rose-950/60 text-rose-300 border-rose-800/60",
-    sky: "bg-sky-950/60 text-sky-300 border-sky-800/60",
-    violet: "bg-violet-950/60 text-violet-300 border-violet-800/60",
+    slate: "bg-slate-100/90 text-slate-700 border-slate-200/80",
+    indigo: "bg-blue-50/90 text-blue-700 border-blue-200/80",
+    emerald: "bg-emerald-50/90 text-emerald-700 border-emerald-200/80",
+    amber: "bg-amber-50/90 text-amber-800 border-amber-200/80",
+    rose: "bg-rose-50/90 text-rose-700 border-rose-200/80",
+    sky: "bg-sky-50/90 text-sky-700 border-sky-200/80",
+    violet: "bg-indigo-50/90 text-indigo-700 border-indigo-200/80",
   };
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${tones[tone]} ${className}`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-medium ${tones[tone]} ${className}`}
     >
       {children}
     </span>
@@ -33,29 +34,37 @@ export function StatCard({
   sub,
   tone = "slate",
   icon,
+  delay = 0,
 }: {
   label: string;
   value: ReactNode;
   sub?: ReactNode;
   tone?: "slate" | "indigo" | "emerald" | "amber" | "rose";
   icon?: ReactNode;
+  delay?: number;
 }) {
   const accents: Record<string, string> = {
-    slate: "text-slate-200",
-    indigo: "text-indigo-300",
-    emerald: "text-emerald-300",
-    amber: "text-amber-300",
-    rose: "text-rose-300",
+    slate: "text-slate-900",
+    indigo: "text-blue-600",
+    emerald: "text-emerald-700",
+    amber: "text-amber-700",
+    rose: "text-rose-700",
   };
   return (
-    <div className="card p-4">
-      <div className="flex items-center justify-between">
-        <p className="text-xs font-medium uppercase tracking-wide text-slate-400">{label}</p>
-        {icon ? <span className="text-slate-500">{icon}</span> : null}
+    <GlassCardMotion delay={delay} className="card p-5 hover:shadow-glass-hover">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-medium text-slate-500">{label}</p>
+        {icon ? (
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+            {icon}
+          </span>
+        ) : null}
       </div>
-      <p className={`mt-2 text-2xl font-semibold ${accents[tone]}`}>{value}</p>
+      <p className={`mt-2.5 font-display text-2xl font-bold tracking-tight tabular-nums ${accents[tone]}`}>
+        {value}
+      </p>
       {sub ? <p className="mt-1 text-xs text-slate-500">{sub}</p> : null}
-    </div>
+    </GlassCardMotion>
   );
 }
 
@@ -72,39 +81,43 @@ export function Meter({
 }) {
   const pct = Math.min(100, max > 0 ? (value / max) * 100 : 0);
   const bars: Record<string, string> = {
-    indigo: "bg-indigo-500",
-    emerald: "bg-emerald-500",
-    amber: "bg-amber-500",
-    rose: "bg-rose-500",
+    indigo: "bg-gradient-to-r from-blue-500 to-blue-600",
+    emerald: "bg-gradient-to-r from-emerald-500 to-emerald-600",
+    amber: "bg-gradient-to-r from-amber-500 to-amber-600",
+    rose: "bg-gradient-to-r from-rose-500 to-rose-600",
   };
   return (
     <div>
       {label ? (
-        <div className="mb-1 flex justify-between text-xs text-slate-400">
+        <div className="mb-1.5 flex justify-between text-xs text-slate-600">
           <span>{label}</span>
-          <span>
+          <span className="font-mono text-[11px] font-medium tabular-nums text-slate-700">
             {value} / {max}
           </span>
         </div>
       ) : null}
-      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
-        <div
-          className={`h-full rounded-full transition-all ${bars[tone]}`}
-          style={{ width: `${pct}%` }}
-        />
+      <div className="h-2 w-full overflow-hidden rounded-full bg-blue-100/80">
+        <AnimatedBar pct={pct} colorClass={bars[tone]} />
       </div>
     </div>
   );
 }
 
 export function ScoreBar({ score }: { score: number }) {
-  const tone = score >= 80 ? "bg-emerald-500" : score >= 65 ? "bg-indigo-500" : score >= 50 ? "bg-amber-500" : "bg-rose-500";
+  const tone =
+    score >= 80
+      ? "bg-emerald-500"
+      : score >= 65
+        ? "bg-blue-600"
+        : score >= 50
+          ? "bg-amber-500"
+          : "bg-rose-500";
   return (
     <div className="flex items-center gap-2">
-      <div className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-800">
-        <div className={`h-full ${tone}`} style={{ width: `${score}%` }} />
+      <div className="h-1.5 w-16 overflow-hidden rounded-full bg-blue-100/90">
+        <AnimatedBar pct={score} colorClass={tone} />
       </div>
-      <span className="text-xs font-semibold text-slate-300">{score}</span>
+      <span className="font-mono text-xs font-semibold tabular-nums text-slate-700">{score}</span>
     </div>
   );
 }
@@ -119,11 +132,11 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="card flex flex-col items-center justify-center px-6 py-14 text-center">
-      <p className="text-base font-semibold text-slate-200">{title}</p>
-      <p className="mt-1 max-w-md text-sm text-slate-500">{description}</p>
-      {action ? <div className="mt-4">{action}</div> : null}
-    </div>
+    <GlassFadeIn className="card flex flex-col items-center justify-center px-6 py-14 text-center">
+      <p className="font-display text-base font-semibold text-slate-900">{title}</p>
+      <p className="mt-1.5 max-w-md text-sm text-slate-600">{description}</p>
+      {action ? <div className="mt-5">{action}</div> : null}
+    </GlassFadeIn>
   );
 }
 
@@ -137,12 +150,12 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+    <GlassFadeIn className="mb-7 flex flex-wrap items-start justify-between gap-4">
       <div>
-        <h1 className="text-xl font-semibold text-slate-100">{title}</h1>
-        {description ? <p className="mt-1 text-sm text-slate-500">{description}</p> : null}
+        <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">{title}</h1>
+        {description ? <p className="mt-1 max-w-2xl text-sm text-slate-600">{description}</p> : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
-    </div>
+      {actions ? <div className="flex flex-wrap items-center gap-2.5">{actions}</div> : null}
+    </GlassFadeIn>
   );
 }

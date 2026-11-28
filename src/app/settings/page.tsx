@@ -19,41 +19,51 @@ export default async function SettingsPage({
   return (
     <AppShell active="settings">
       <PageHeader
-        title="Settings & Billing"
-        description="Mailboxes, alert channels, AI engine status, and your plan."
+        title="Workspace Settings"
+        description="Connect sending accounts, route instant buyer reply notifications, and manage your monthly prospect plan."
       />
 
       {searchParams?.checkout === "success" ? (
-        <div className="card mb-4 border-emerald-800/60 px-4 py-3 text-sm text-emerald-300">
-          ✓ Checkout complete — welcome to Starter!
+        <div className="card mb-5 border-emerald-200 bg-emerald-50/80 px-5 py-3.5 text-sm font-medium text-emerald-800">
+          Starter plan activated — 500 verified prospects/month unlocked.
         </div>
       ) : null}
       {searchParams?.checkout === "demo_upgrade" ? (
-        <div className="card mb-4 border-indigo-800/60 px-4 py-3 text-sm text-indigo-300">
-          Demo upgrade available — click the upgrade button below to simulate it locally.
+        <div className="card mb-5 border-blue-200 bg-blue-50/80 px-5 py-3.5 text-sm font-medium text-blue-800">
+          Sandbox upgrade preview available below.
         </div>
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="space-y-4">
+      <div className="grid gap-5 lg:grid-cols-2">
+        <div className="space-y-5">
           <MailboxManager mailboxes={data.mailboxes} />
-          <div className="card p-5">
-            <h2 className="mb-1 text-sm font-semibold text-slate-200">AI engine</h2>
-            <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+          <div className="card p-6">
+            <h2 className="mb-1.5 font-display text-base font-semibold text-slate-900">
+              Engine Capacity
+            </h2>
+            <div className="mb-4 flex flex-wrap items-center gap-2 text-xs text-slate-600">
               <Badge tone={provider === "gemini" ? "emerald" : "sky"}>
-                {provider === "gemini" ? "Gemini API" : "Mock AI (offline)"}
+                {provider === "gemini" ? "Live Engine" : "Sandbox Mode"}
               </Badge>
-              <span>{provider === "gemini" ? data.usage.rpmLimit + "/min · " + data.usage.rpdLimit + "/day free-tier limits" : "Zero keys, zero cost — add GEMINI_API_KEY to switch"}</span>
+              <span>
+                {provider === "gemini"
+                  ? `${data.usage.rpmLimit}/min · ${data.usage.rpdLimit}/day rate protection`
+                  : "Add GEMINI_API_KEY in environment variables to enable live reasoning"}
+              </span>
             </div>
-            <Meter value={data.usage.requestsToday} max={data.usage.rpdLimit} label="Requests today" />
-            <p className="mt-2 text-[10px] text-slate-600">
-              Model: {env.geminiModel} · {data.usage.tokensToday.toLocaleString()} tokens today · batching: 5-10
-              prospects per call · exponential backoff on 429
+            <Meter
+              value={data.usage.requestsToday}
+              max={data.usage.rpdLimit}
+              label="Requests used today"
+            />
+            <p className="mt-3 font-mono text-[11px] tabular-nums text-slate-500">
+              Model: {env.geminiModel} · {data.usage.tokensToday.toLocaleString()} tokens today ·
+              batched scoring &amp; automatic backoff
             </p>
           </div>
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-5">
           <AlertChannelsForm channels={data.settings.alertChannels} />
           <PlanCard
             planTier={data.workspace.planTier}
@@ -65,9 +75,11 @@ export default async function SettingsPage({
         </div>
       </div>
 
-      <div className="card mt-4 p-5">
-        <h2 className="mb-2 text-sm font-semibold text-slate-200">Environment status</h2>
-        <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3 lg:grid-cols-8">
+      <div className="card mt-5 p-6">
+        <h2 className="mb-3 font-display text-base font-semibold text-slate-900">
+          Integration Readiness
+        </h2>
+        <div className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-4">
           {[
             ["GEMINI_API_KEY", data.envFlags.geminiConfigured],
             ["SERPER_API_KEY", data.envFlags.serperConfigured],
@@ -78,15 +90,26 @@ export default async function SettingsPage({
             ["GOOGLE_CLIENT_ID", data.envFlags.googleAuthEnabled],
             ["DEMO_MODE", data.envFlags.demoMode],
           ].map(([key, on]) => (
-            <div key={key as string} className="flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/50 px-2.5 py-2">
-              <span className={on ? "text-emerald-400" : "text-slate-600"}>{on ? "●" : "○"}</span>
-              <span className="text-slate-400">{key as string}</span>
+            <div
+              key={key as string}
+              className="glass-tint flex items-center justify-between gap-2 rounded-xl px-3 py-2.5"
+            >
+              <span className="truncate font-mono text-[11px] text-slate-700">
+                {key as string}
+              </span>
+              <span
+                className={`text-[11px] font-semibold ${
+                  on ? "text-emerald-700" : "text-slate-400"
+                }`}
+              >
+                {on ? "Set" : "Unset"}
+              </span>
             </div>
           ))}
         </div>
-        <p className="mt-2 text-[10px] text-slate-600">
-          API keys live in <code>.env</code> and are never stored in the database. Mailbox credentials added
-          here are AES-256-GCM encrypted with APP_ENCRYPTION_KEY.
+        <p className="mt-3 text-[11px] text-slate-500">
+          API keys stay in server environment variables. Mailbox credentials added above are
+          encrypted with AES-256-GCM before storage.
         </p>
       </div>
     </AppShell>

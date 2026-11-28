@@ -1,16 +1,31 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { MotionRoot } from "@/components/motion-primitives";
 
 export const metadata: Metadata = {
-  title: "gdeck — Autonomous Lead Generation & Outreach",
+  title: "gdeck — Turn Buying Signals Into Booked Sales Conversations",
   description:
-    "Find customers automatically, reach out safely, and get instant alerts when a prospect replies with interest. Runs on the Gemini API free tier.",
+    "Identify high-intent buyers, verify decision-maker emails, send personalized outreach you approve, and close interested replies faster.",
+  icons: {
+    icon: [{ url: "/images/gdeck-logo.jpg", type: "image/jpeg" }],
+    apple: [{ url: "/images/gdeck-logo.jpg", type: "image/jpeg" }],
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body className="min-h-screen overflow-x-hidden">
+        <MotionRoot>{children}</MotionRoot>
+      </body>
     </html>
   );
 }

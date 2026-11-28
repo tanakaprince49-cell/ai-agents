@@ -13,8 +13,8 @@ export default async function AlertsPage() {
   return (
     <AppShell active="alerts">
       <PageHeader
-        title="Hot Leads & Owner Alerts"
-        description="Prospects who replied with interest — full thread, the exact trigger that hooked them, and an AI-suggested reply."
+        title="Interested Buyers"
+        description="High-intent replies surfaced immediately — review the full conversation, the trigger that resonated, and a ready-to-send response."
       />
       <AlertsClient alerts={alerts} />
     </AppShell>

@@ -11,8 +11,8 @@ export default async function OnboardingPage() {
   return (
     <AppShell active="onboarding">
       <PageHeader
-        title="New campaign"
-        description="Paste your business URL — the AI extracts your offer, ideal customer profile, and buying-signal search queries."
+        title="Launch a Campaign"
+        description="Share your website or offer — gdeck builds your ideal buyer profile, identifies live buying triggers, and prepares targeted search queries."
       />
       <OnboardingWizard demoMode={env.demoMode} />
     </AppShell>

@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowLeft, ArrowRight, Check, Search } from "lucide-react";
 import { Badge } from "@/components/ui";
+import { EASE_LIQUID } from "@/components/motion-primitives";
 
 type Extraction = {
   offerSummary: string;
@@ -23,21 +26,18 @@ export function OnboardingWizard({ demoMode }: { demoMode: boolean }) {
   const [analyzing, setAnalyzing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Step 1 inputs
   const [websiteUrl, setWebsiteUrl] = useState("");
   const [offerDescription, setOfferDescription] = useState("");
   const [location, setLocation] = useState("");
   const [niche, setNiche] = useState("");
   const [senderName, setSenderName] = useState("");
 
-  // Step 2 results (editable)
   const [businessName, setBusinessName] = useState("");
   const [scrapeOk, setScrapeOk] = useState<boolean | null>(null);
   const [extraction, setExtraction] = useState<Extraction | null>(null);
   const [queriesText, setQueriesText] = useState("");
   const [approvalMode, setApprovalMode] = useState<"APPROVAL" | "AUTOPILOT">("APPROVAL");
 
-  // Step 3
   const [creating, setCreating] = useState(false);
   const [discovering, setDiscovering] = useState(false);
   const [campaignId, setCampaignId] = useState<string | null>(null);
@@ -48,7 +48,7 @@ export function OnboardingWizard({ demoMode }: { demoMode: boolean }) {
     setError(null);
     try {
       if (!websiteUrl && !offerDescription) {
-        throw new Error("Enter your website URL or a short description of your offer");
+        throw new Error("Enter your website URL or a short description of what you offer.");
       }
       const res = await fetch("/api/onboarding/analyze", {
         method: "POST",
@@ -85,7 +85,10 @@ export function OnboardingWizard({ demoMode }: { demoMode: boolean }) {
           offerSummary: extraction?.offerSummary,
           valueProposition: extraction?.valueProposition,
           icp: extraction?.icp,
-          searchQueries: queriesText.split("\n").map((q) => q.trim()).filter(Boolean),
+          searchQueries: queriesText
+            .split("\n")
+            .map((q) => q.trim())
+            .filter(Boolean),
           senderName: senderName || "Founder",
           senderCompany: businessName,
           approvalMode,
@@ -115,9 +118,9 @@ export function OnboardingWizard({ demoMode }: { demoMode: boolean }) {
       if (!res.ok || !json.ok) throw new Error(json.error ?? "Discovery failed");
       const s = json.summary;
       setDiscoveryNote(
-        `${s.candidatesFound} found → ${s.qualified} qualified → ${s.verified} verified → ${s.drafted} drafts ready`,
+        `${s.candidatesFound} found · ${s.qualified} qualified · ${s.verified} verified · ${s.drafted} drafts ready`,
       );
-      setTimeout(() => router.push("/leads"), 1200);
+      setTimeout(() => router.push("/leads"), 1100);
     } catch (err) {
       setDiscoveryNote(err instanceof Error ? err.message : String(err));
       setDiscovering(false);
@@ -125,178 +128,283 @@ export function OnboardingWizard({ demoMode }: { demoMode: boolean }) {
   };
 
   return (
-    <div className="space-y-5">
-      {/* Stepper */}
-      <div className="flex items-center gap-2 text-xs">
-        {["Your business", "AI strategy review", "First discovery"].map((label, i) => (
-          <div key={label} className="flex items-center gap-2">
-            <span
-              className={`flex h-6 w-6 items-center justify-center rounded-full border ${
-                step >= i + 1
-                  ? "border-indigo-500 bg-indigo-500/20 text-indigo-300"
-                  : "border-slate-700 text-slate-500"
-              }`}
-            >
-              {i + 1}
-            </span>
-            <span className={step >= i + 1 ? "text-slate-300" : "text-slate-600"}>{label}</span>
-            {i < 2 ? <span className="mx-1 text-slate-700">→</span> : null}
-          </div>
-        ))}
+    <div className="space-y-6">
+      {/* Liquid glass stepper */}
+      <div className="glass-tint inline-flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 text-xs">
+        {["1. Your Offer", "2. Buyer Profile & Queries", "3. Start Prospecting"].map((label, i) => {
+          const active = step >= i + 1;
+          const completed = step > i + 1;
+          return (
+            <div key={label} className="flex items-center gap-2.5">
+              <span
+                className={`flex h-6 w-6 items-center justify-center rounded-full border font-mono text-[11px] font-semibold transition-colors ${
+                  completed
+                    ? "border-blue-600 bg-blue-600 text-white"
+                    : active
+                      ? "border-blue-500 bg-white text-blue-700 shadow-sm"
+                      : "border-blue-200 bg-white/50 text-slate-400"
+                }`}
+              >
+                {completed ? <Check className="h-3.5 w-3.5" /> : i + 1}
+              </span>
+              <span
+                className={`whitespace-nowrap font-medium ${
+                  active ? "text-slate-900" : "text-slate-500"
+                }`}
+              >
+                {label.slice(3)}
+              </span>
+              {i < 2 ? <span className="text-blue-200">/</span> : null}
+            </div>
+          );
+        })}
       </div>
 
       {error ? (
-        <div className="rounded-lg border border-rose-900/60 bg-rose-950/40 px-4 py-2.5 text-xs text-rose-300">{error}</div>
-      ) : null}
-
-      {/* Step 1 */}
-      {step === 1 ? (
-        <div className="card space-y-4 p-5">
-          <div>
-            <label className="label">Your website URL (or paste a description below)</label>
-            <input
-              className="input"
-              value={websiteUrl}
-              onChange={(e) => setWebsiteUrl(e.target.value)}
-              placeholder="https://yourbusiness.com"
-            />
-          </div>
-          <div>
-            <label className="label">Or describe your offer in a sentence or two</label>
-            <textarea
-              className="input min-h-20"
-              value={offerDescription}
-              onChange={(e) => setOfferDescription(e.target.value)}
-              placeholder="e.g. We build websites and booking systems for local clinics. Clinics lose patients when calls go unanswered."
-            />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div>
-              <label className="label">Target location</label>
-              <input className="input" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Austin, TX" />
-            </div>
-            <div>
-              <label className="label">Target niche</label>
-              <input className="input" value={niche} onChange={(e) => setNiche(e.target.value)} placeholder="dental clinics" />
-            </div>
-            <div>
-              <label className="label">Your name (email sign-off)</label>
-              <input className="input" value={senderName} onChange={(e) => setSenderName(e.target.value)} placeholder="Alex" />
-            </div>
-          </div>
-          <div className="flex items-center justify-between">
-            <p className="text-[11px] text-slate-500">
-              Uses 1 AI request — real Gemini when GEMINI_API_KEY is set, otherwise the offline Mock AI fills a realistic example.
-            </p>
-            <button className="btn-primary" onClick={analyze} disabled={analyzing}>
-              {analyzing ? "AI is analyzing…" : "Analyze with AI →"}
-            </button>
-          </div>
+        <div className="rounded-xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-xs font-medium text-rose-700">
+          {error}
         </div>
       ) : null}
 
-      {/* Step 2 */}
-      {step === 2 && extraction ? (
-        <div className="space-y-4">
-          <div className="card p-5">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-slate-200">{businessName}</h2>
-              {scrapeOk === false ? (
-                <Badge tone="amber">scrape unavailable — using your description</Badge>
-              ) : (
-                <Badge tone="emerald">AI extraction complete</Badge>
-              )}
+      <AnimatePresence mode="wait">
+        {step === 1 ? (
+          <motion.div
+            key="step-1"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.25, ease: EASE_LIQUID }}
+            className="card space-y-5 p-6"
+          >
+            <div>
+              <label className="label">Business website URL</label>
+              <input
+                className="input"
+                value={websiteUrl}
+                onChange={(e) => setWebsiteUrl(e.target.value)}
+                placeholder="https://yourbusiness.com"
+              />
             </div>
-            <div className="space-y-3 text-sm">
-              <div>
-                <label className="label">Offer summary (editable)</label>
-                <textarea
-                  className="input min-h-16"
-                  value={extraction.offerSummary}
-                  onChange={(e) => setExtraction({ ...extraction, offerSummary: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className="label">Value proposition (editable)</label>
-                <textarea
-                  className="input min-h-16"
-                  value={extraction.valueProposition}
-                  onChange={(e) => setExtraction({ ...extraction, valueProposition: e.target.value })}
-                />
-              </div>
-            </div>
-          </div>
 
-          <div className="card p-5">
-            <h2 className="mb-3 text-sm font-semibold text-slate-200">Ideal Customer Profile</h2>
-            <div className="grid gap-3 text-xs sm:grid-cols-2">
-              <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-3">
-                <p className="mb-1.5 font-medium text-slate-300">Industries</p>
-                {extraction.icp.industries.map((s, i) => <p key={i} className="text-slate-500">• {s}</p>)}
-              </div>
-              <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-3">
-                <p className="mb-1.5 font-medium text-slate-300">Pain points we solve</p>
-                {extraction.icp.painPoints.map((s, i) => <p key={i} className="text-slate-500">• {s}</p>)}
-              </div>
-              <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-3">
-                <p className="mb-1.5 font-medium text-slate-300">Buying signals to hunt for</p>
-                {extraction.icp.buyingSignals.map((s, i) => <p key={i} className="text-slate-500">• {s}</p>)}
-              </div>
-              <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-3">
-                <p className="mb-1.5 font-medium text-slate-300">Profile</p>
-                <p className="text-slate-500">Size: {extraction.icp.companySize || "—"}</p>
-                <p className="text-slate-500">Geos: {extraction.icp.geographies.join(", ") || "—"}</p>
-              </div>
+            <div>
+              <label className="label">Or describe what you sell and who buys it</label>
+              <textarea
+                className="input min-h-24"
+                value={offerDescription}
+                onChange={(e) => setOfferDescription(e.target.value)}
+                placeholder="Example: We install automated booking and missed-call textback for dental clinics so front desks never lose new patients."
+              />
             </div>
-          </div>
 
-          <div className="card p-5">
-            <label className="label">Search queries targeting buying signals (one per line, editable)</label>
-            <textarea
-              className="input min-h-36 font-mono text-xs"
-              value={queriesText}
-              onChange={(e) => setQueriesText(e.target.value)}
-            />
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-              <label className="flex items-center gap-2 text-xs text-slate-400">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <label className="label">Target geography</label>
                 <input
-                  type="checkbox"
-                  className="h-4 w-4 rounded border-slate-700 bg-slate-900"
-                  checked={approvalMode === "AUTOPILOT"}
-                  onChange={(e) => setApprovalMode(e.target.checked ? "AUTOPILOT" : "APPROVAL")}
+                  className="input"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  placeholder="Austin, TX"
                 />
-                Autopilot (send without per-email approval — safety caps still enforced)
-              </label>
-              <div className="flex gap-2">
-                <button className="btn-secondary" onClick={() => setStep(1)}>← Back</button>
-                <button className="btn-primary" onClick={createCampaign} disabled={creating}>
-                  {creating ? "Creating…" : "Create campaign →"}
-                </button>
+              </div>
+              <div>
+                <label className="label">Target industry</label>
+                <input
+                  className="input"
+                  value={niche}
+                  onChange={(e) => setNiche(e.target.value)}
+                  placeholder="Dental clinics"
+                />
+              </div>
+              <div>
+                <label className="label">Email sign-off name</label>
+                <input
+                  className="input"
+                  value={senderName}
+                  onChange={(e) => setSenderName(e.target.value)}
+                  placeholder="Alex"
+                />
               </div>
             </div>
-          </div>
-        </div>
-      ) : null}
 
-      {/* Step 3 */}
-      {step === 3 ? (
-        <div className="card p-6 text-center">
-          <p className="text-lg font-semibold text-slate-100">Campaign created 🎉</p>
-          <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
-            Now run the first discovery: the AI will search, scrape, score, and verify your first batch of
-            signal-based prospects, and draft their emails.
-          </p>
-          {discoveryNote ? <p className="mt-3 text-xs text-indigo-300">{discoveryNote} — opening your lead queue…</p> : null}
-          <div className="mt-5 flex items-center justify-center gap-2">
-            <button className="btn-primary" onClick={runFirstDiscovery} disabled={discovering}>
-              {discovering ? "Running pipeline…" : "🚀 Run first discovery"}
-            </button>
-            <button className="btn-secondary" onClick={() => router.push("/leads")} disabled={discovering}>
-              Skip to leads
-            </button>
-          </div>
-        </div>
-      ) : null}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-blue-100/80 pt-4">
+              <p className="text-xs text-slate-500">
+                {demoMode
+                  ? "Sandbox mode active — safe sample data is used if external keys are not configured."
+                  : "Builds your buyer profile and live search queries in one step."}
+              </p>
+              <button className="btn-primary" onClick={analyze} disabled={analyzing}>
+                {analyzing ? "Building Buyer Profile…" : "Build Strategy"}
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          </motion.div>
+        ) : null}
+
+        {step === 2 && extraction ? (
+          <motion.div
+            key="step-2"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.25, ease: EASE_LIQUID }}
+            className="space-y-5"
+          >
+            <div className="card p-6">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display text-base font-semibold text-slate-900">
+                  {businessName}
+                </h2>
+                {scrapeOk === false ? (
+                  <Badge tone="amber">Built from your offer summary</Badge>
+                ) : (
+                  <Badge tone="emerald">Buyer strategy ready</Badge>
+                )}
+              </div>
+              <div className="space-y-4">
+                <div>
+                  <label className="label">Offer summary</label>
+                  <textarea
+                    className="input min-h-20"
+                    value={extraction.offerSummary}
+                    onChange={(e) =>
+                      setExtraction({ ...extraction, offerSummary: e.target.value })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="label">Core value proposition</label>
+                  <textarea
+                    className="input min-h-20"
+                    value={extraction.valueProposition}
+                    onChange={(e) =>
+                      setExtraction({ ...extraction, valueProposition: e.target.value })
+                    }
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="card p-6">
+              <h2 className="mb-4 font-display text-base font-semibold text-slate-900">
+                Ideal Customer Profile
+              </h2>
+              <div className="grid gap-4 text-xs sm:grid-cols-2">
+                <div className="glass-tint rounded-xl p-4">
+                  <p className="mb-2 font-semibold text-slate-800">Target Industries</p>
+                  <ul className="space-y-1 text-slate-600">
+                    {extraction.icp.industries.map((s, i) => (
+                      <li key={i}>· {s}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="glass-tint rounded-xl p-4">
+                  <p className="mb-2 font-semibold text-slate-800">Pain Points Addressed</p>
+                  <ul className="space-y-1 text-slate-600">
+                    {extraction.icp.painPoints.map((s, i) => (
+                      <li key={i}>· {s}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="glass-tint rounded-xl p-4">
+                  <p className="mb-2 font-semibold text-slate-800">Buying Signals to Track</p>
+                  <ul className="space-y-1 text-slate-600">
+                    {extraction.icp.buyingSignals.map((s, i) => (
+                      <li key={i}>· {s}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="glass-tint rounded-xl p-4">
+                  <p className="mb-2 font-semibold text-slate-800">Account Parameters</p>
+                  <p className="text-slate-600">
+                    Company size: {extraction.icp.companySize || "—"}
+                  </p>
+                  <p className="mt-1 text-slate-600">
+                    Regions: {extraction.icp.geographies.join(", ") || "—"}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="card p-6">
+              <label className="label">
+                Buying-signal search queries (one per line, editable)
+              </label>
+              <textarea
+                className="input min-h-36 font-mono text-xs"
+                value={queriesText}
+                onChange={(e) => setQueriesText(e.target.value)}
+              />
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-blue-100/80 pt-4">
+                <label className="flex cursor-pointer items-center gap-2.5 text-xs text-slate-700">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-blue-300 text-blue-600 focus:ring-blue-500"
+                    checked={approvalMode === "AUTOPILOT"}
+                    onChange={(e) =>
+                      setApprovalMode(e.target.checked ? "AUTOPILOT" : "APPROVAL")
+                    }
+                  />
+                  Enable Autopilot sending (still honors daily limits and bounce protection)
+                </label>
+                <div className="flex gap-2.5">
+                  <button className="btn-secondary" onClick={() => setStep(1)}>
+                    <ArrowLeft className="h-4 w-4" />
+                    Back
+                  </button>
+                  <button className="btn-primary" onClick={createCampaign} disabled={creating}>
+                    {creating ? "Saving Campaign…" : "Save & Continue"}
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        ) : null}
+
+        {step === 3 ? (
+          <motion.div
+            key="step-3"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.25, ease: EASE_LIQUID }}
+            className="card px-6 py-12 text-center"
+          >
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
+              <Check className="h-6 w-6" />
+            </div>
+            <h2 className="font-display text-xl font-bold text-slate-900">
+              Campaign ready to find buyers
+            </h2>
+            <p className="mx-auto mt-2 max-w-md text-sm text-slate-600">
+              Run your first scan now. gdeck will discover matching companies, verify their email
+              inboxes, and draft personalized messages for your review.
+            </p>
+            {discoveryNote ? (
+              <p className="mt-4 text-xs font-medium text-blue-700">
+                {discoveryNote} — opening your prospect queue…
+              </p>
+            ) : null}
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <button
+                className="btn-primary"
+                onClick={runFirstDiscovery}
+                disabled={discovering}
+              >
+                <Search className="h-4 w-4" />
+                {discovering ? "Scanning for Buyers…" : "Find First Prospects"}
+              </button>
+              <button
+                className="btn-secondary"
+                onClick={() => router.push("/leads")}
+                disabled={discovering}
+              >
+                Open Prospect Queue
+              </button>
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }

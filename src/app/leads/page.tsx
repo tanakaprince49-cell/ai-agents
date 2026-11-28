@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import AppShell from "@/components/app-shell";
 import { Badge, PageHeader } from "@/components/ui";
 import { getLeadsPageData } from "@/lib/queries";
@@ -14,9 +15,9 @@ const FILTERS: { key: string; label: string }[] = [
   { key: "VERIFIED", label: "Verified" },
   { key: "QUEUED", label: "Queued" },
   { key: "CONTACTED", label: "Contacted" },
-  { key: "HOT", label: "Hot" },
+  { key: "HOT", label: "Interested" },
   { key: "SUPPRESSED", label: "Suppressed" },
-  { key: "DISCARDED", label: "Discarded" },
+  { key: "DISCARDED", label: "Archived" },
 ];
 
 export default async function LeadsPage({
@@ -31,40 +32,46 @@ export default async function LeadsPage({
   return (
     <AppShell active="leads">
       <PageHeader
-        title="Leads & Approval Queue"
-        description="Discovered prospects, their buying signals, verification status, and AI-drafted emails awaiting your approval."
+        title="Prospect & Approval Queue"
+        description="Review verified buyers, inspect the exact signal that qualified them, and approve outreach before it sends."
         actions={
           data.campaign ? (
             <Badge tone={data.campaign.approvalMode === "APPROVAL" ? "amber" : "emerald"}>
-              {data.campaign.approvalMode === "APPROVAL" ? "Approval mode" : "Autopilot"}
+              {data.campaign.approvalMode === "APPROVAL" ? "Approval mode" : "Autopilot active"}
             </Badge>
           ) : null
         }
       />
 
       {!data.campaign ? (
-        <div className="card mb-4 flex items-center justify-between px-4 py-3">
-          <p className="text-sm text-slate-400">No campaign yet — run onboarding first.</p>
+        <div className="card mb-5 flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+          <p className="text-sm text-slate-600">
+            Launch your first campaign to start discovering high-intent buyers automatically.
+          </p>
           <Link href="/onboarding" className="btn-primary text-xs">
-            Start onboarding →
+            Start Campaign Setup
+            <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
       ) : null}
 
-      <div className="mb-4 flex flex-wrap gap-1.5">
-        {FILTERS.map((f) => (
-          <Link
-            key={f.key}
-            href={f.key === "all" ? "/leads" : `/leads?status=${f.key}`}
-            className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-              status === f.key
-                ? "border-indigo-700 bg-indigo-500/15 text-indigo-300"
-                : "border-slate-800 text-slate-400 hover:bg-slate-900"
-            }`}
-          >
-            {f.label}
-          </Link>
-        ))}
+      <div className="glass-tint mb-5 inline-flex flex-wrap gap-1 rounded-xl p-1">
+        {FILTERS.map((f) => {
+          const active = status === f.key;
+          return (
+            <Link
+              key={f.key}
+              href={f.key === "all" ? "/leads" : `/leads?status=${f.key}`}
+              className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
+                active
+                  ? "bg-white text-blue-700 shadow-sm"
+                  : "text-slate-600 hover:bg-white/60 hover:text-slate-900"
+              }`}
+            >
+              {f.label}
+            </Link>
+          );
+        })}
       </div>
 
       <LeadsClient leads={data.leads} demoMode={env.demoMode} provider={leadSearchProviderName()} />
