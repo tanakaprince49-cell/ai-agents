@@ -67,7 +67,7 @@ export default async function SettingsPage({
 
       <div className="card mt-4 p-5">
         <h2 className="mb-2 text-sm font-semibold text-slate-200">Environment status</h2>
-        <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3 lg:grid-cols-7">
+        <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3 lg:grid-cols-8">
           {[
             ["GEMINI_API_KEY", data.envFlags.geminiConfigured],
             ["SERPER_API_KEY", data.envFlags.serperConfigured],
@@ -75,6 +75,7 @@ export default async function SettingsPage({
             ["SMTP_HOST", data.envFlags.smtpConfigured],
             ["STRIPE_SECRET_KEY", data.envFlags.stripeConfigured],
             ["APP_PASSWORD", data.envFlags.authEnabled],
+            ["GOOGLE_CLIENT_ID", data.envFlags.googleAuthEnabled],
             ["DEMO_MODE", data.envFlags.demoMode],
           ].map(([key, on]) => (
             <div key={key as string} className="flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/50 px-2.5 py-2">

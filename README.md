@@ -89,11 +89,18 @@ Local dev utilities (off by default, opt in via `.env`): `AI_PROVIDER=mock`, `LE
 
 ## 7. Security model
 
-- Dashboard protected by the `APP_PASSWORD` login gate (30-day session cookie).
-- Mailbox credentials are AES-256-GCM encrypted at rest with `APP_ENCRYPTION_KEY`.
-- Cron endpoints require `Authorization: Bearer <CRON_SECRET>`.
-- AI prompts contain public business data only — never credentials.
-- Warm up new mailboxes: 10–15 emails/day for ~2 weeks before raising caps.
+**Dashboard access** — configure one or both in the environment:
+1. **Google sign-in ("Sign in with Google")** — create an **OAuth 2.0 Client ID (Web application)**:
+   - Google Cloud Console → *APIs & Services → Credentials → Create Credentials → OAuth client ID* → Web application
+   - Authorized redirect URI: `https://gdeck.org/api/auth/google/callback` (plus `http://localhost:3000/api/auth/google/callback` for dev)
+   - Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `AUTH_ALLOWED_EMAILS=you@gmail.com` (fail-closed allowlist)
+   - Sign-in button appears automatically at `/login`; the flow verifies CSRF state, exchanges the code, checks the allowlist, and issues a 30-day HMAC-signed session cookie.
+   - ⚠️ A Firebase **service account** JSON cannot perform user login — only an OAuth Client ID works. Never ship service-account keys in an app.
+2. **Password gate** — set `APP_PASSWORD`; a password form shows at `/login`.
+
+Both paths mint the same HMAC-signed session cookie (verified in middleware, keyed by `APP_ENCRYPTION_KEY`).
+
+Also: mailbox credentials are AES-256-GCM encrypted at rest; cron endpoints require `Authorization: Bearer <CRON_SECRET>`; AI prompts contain public business data only; warm up new mailboxes (10–15 emails/day for ~2 weeks).
 
 ## API surface
 

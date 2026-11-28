@@ -1,43 +1,31 @@
-import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { readJson } from "@/lib/api";
+import { SESSION_COOKIE, createSessionValue, sessionCookieOptions } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-const COOKIE_NAME = "gdeck_session";
-
-function sessionToken(password: string): string {
-  return crypto.createHash("sha256").update(`gdeck-session:v1:${password}`).digest("hex");
-}
-
-/** Constant-time-ish compare via hashed values. */
-function safeEqual(a: string, b: string): boolean {
-  const ha = crypto.createHash("sha256").update(a).digest();
-  const hb = crypto.createHash("sha256").update(b).digest();
-  return crypto.timingSafeEqual(ha, hb);
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
 }
 
 type Body = { password?: string };
 
+/** Password login (Option 1). Google sign-in lives at /api/auth/google/start. */
 export async function POST(req: Request) {
   const body = await readJson<Body>(req);
   const password = process.env.APP_PASSWORD;
   if (!password) {
-    return NextResponse.json({ ok: false, error: "Auth gate disabled (APP_PASSWORD not set)" }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Password gate disabled (APP_PASSWORD not set)" }, { status: 400 });
   }
-  if (!body.password || !safeEqual(body.password, password)) {
-    // slow brute-force attempts down slightly
-    await new Promise((r) => setTimeout(r, 400));
+  if (!body.password || !constantTimeEqual(body.password, password)) {
+    await new Promise((r) => setTimeout(r, 400)); // slow brute-force slightly
     return NextResponse.json({ ok: false, error: "Incorrect password" }, { status: 401 });
   }
 
   const res = NextResponse.json({ ok: true });
-  res.cookies.set(COOKIE_NAME, sessionToken(password), {
-    httpOnly: true,
-    secure: true,
-    sameSite: "lax",
-    maxAge: 60 * 60 * 24 * 30, // 30 days
-    path: "/",
-  });
+  res.cookies.set(SESSION_COOKIE, await createSessionValue("password:owner"), sessionCookieOptions());
   return res;
 }

@@ -271,6 +271,7 @@ export async function getSettingsPageData(workspaceId: string) {
       stripeConfigured: Boolean(process.env.STRIPE_SECRET_KEY),
       demoMode: env.demoMode,
       authEnabled: Boolean(process.env.APP_PASSWORD),
+      googleAuthEnabled: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
     },
   };
 }
