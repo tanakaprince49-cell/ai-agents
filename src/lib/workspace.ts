@@ -129,28 +129,10 @@ export async function ensureDefaultWorkspace() {
   });
   if (existing) return existing;
 
-  const user = await db.user.upsert({
-    where: { email: "founder@gdeck.org" },
-    update: {},
-    create: { email: "founder@gdeck.org", name: "Founder" },
-  });
-
-  try {
-    return await db.workspace.create({
-      data: {
-        name: "My Business",
-        slug: "main",
-        ownerUserId: user.id,
-        planTier: PlanTier.FREE_TRIAL,
-        monthlyLeadQuota: 50,
-        settings: JSON.stringify({}),
-      },
-    });
-  } catch {
-    const created = await db.workspace.findFirst({ orderBy: { createdAt: "asc" } });
-    if (created) return created;
-    throw new Error("Could not create or find the default workspace");
-  }
+  // Never auto-create a shared/default workspace — that single-tenant shell
+  // is exactly how seeded demo data used to leak into every account.
+  // Workspaces are created per user at Google sign-in (ensureWorkspaceForEmail).
+  throw new Error("No workspace exists yet — sign in with Google to create your workspace.");
 }
 
 /** All workspaces — used by the worker and Vercel Cron, which run outside
