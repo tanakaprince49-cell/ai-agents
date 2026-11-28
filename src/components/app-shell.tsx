@@ -21,7 +21,7 @@ export default async function AppShell({
   ]);
   const provider = resolveAiProviderName();
   const providerLabel =
-    provider === "gemini" ? `Live engine · ${env.geminiModel}` : "Sandbox engine";
+    provider === "gemini" ? "Live engine · Max ai" : "Sandbox engine";
 
   return (
     <div className="relative flex min-h-screen flex-col lg:flex-row">

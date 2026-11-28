@@ -57,7 +57,7 @@ export default async function SettingsPage({
               label="Requests used today"
             />
             <p className="mt-3 font-mono text-[11px] tabular-nums text-slate-500">
-              Model: {env.geminiModel} · {data.usage.tokensToday.toLocaleString()} tokens today ·
+              Model: Max ai · {data.usage.tokensToday.toLocaleString()} tokens today ·
               batched scoring &amp; automatic backoff
             </p>
           </div>
