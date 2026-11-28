@@ -135,8 +135,15 @@ export function OnboardingWizard() {
       } catch (err) {
         lastError = err;
         const msg = err instanceof Error ? err.message : "";
-        if (!/timed out|504|busy|Network error/i.test(msg) || attempt === 1) break;
-        await new Promise((r) => setTimeout(r, 3000));
+        if (attempt === 1) break;
+        if (/capacity/i.test(msg)) {
+          // Our rate-limit bucket is full — wait for the minute window to roll.
+          await new Promise((r) => setTimeout(r, 15_000));
+        } else if (/timed out|504|busy|Network error/i.test(msg)) {
+          await new Promise((r) => setTimeout(r, 3000));
+        } else {
+          break; // permanent error (bad key, etc.) — show it immediately
+        }
       }
     }
     if (lastError) setError(lastError instanceof Error ? lastError.message : String(lastError));

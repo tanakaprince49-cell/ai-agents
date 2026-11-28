@@ -8,9 +8,9 @@ import { estimateTokens, sleep } from "@/lib/utils";
 const MAX_ATTEMPTS = 3;
 /** A single Gemini API call may never exceed this — an unbounded SDK call is
  *  what turns a slow Google response into a Vercel 504. 45s still fits inside
- *  the 60s route budget (scrape runs in parallel at ≤10s) while absorbing
- *  free-tier queueing on Google's side. */
-const CALL_TIMEOUT_MS = 45_000;
+ *  the 60s route budget (≤10s parallel scrape + ≤5s limiter wait + this call)
+ *  while absorbing free-tier queueing on Google's side. */
+const CALL_TIMEOUT_MS = 30_000;
 
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   return Promise.race([
@@ -130,9 +130,9 @@ export class GeminiProvider implements AIProvider {
         }
         const rateLimited = isRateLimitError(err);
         if (!rateLimited || attempt >= totalAttempts - 1) break;
-        // Exponential backoff capped at 8s so requests stay within the
+        // Exponential backoff capped at 4s so requests stay within the
         // serverless function budget instead of dying on a gateway timeout.
-        await sleep(Math.min(2 ** (attempt + 1) * 1000, 8_000) + Math.random() * 800);
+        await sleep(Math.min(2 ** (attempt + 1) * 1000, 4_000) + Math.random() * 800);
       }
     }
     throw lastError instanceof Error
