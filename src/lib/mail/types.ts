@@ -60,5 +60,5 @@ export interface MailTransport {
     email: string;
     config: unknown;
   }, since: Date): Promise<InboundReply[]>;
-  verify?(): Promise<{ ok: boolean; message: string }>;
+  verify?(config?: unknown): Promise<{ ok: boolean; message: string }>;
 }

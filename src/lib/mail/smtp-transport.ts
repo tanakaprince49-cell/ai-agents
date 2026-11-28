@@ -113,9 +113,9 @@ export class SmtpTransport implements MailTransport {
     return replies;
   }
 
-  async verify(): Promise<{ ok: boolean; message: string }> {
+  async verify(config?: unknown): Promise<{ ok: boolean; message: string }> {
     try {
-      const cfg = resolveSmtpConfig({});
+      const cfg = resolveSmtpConfig(config ?? {});
       const transporter = await this.transporter(cfg);
       try {
         await transporter.verify();

@@ -1,6 +1,6 @@
 import { apiError, ok, readJson } from "@/lib/api";
 import { db } from "@/lib/db";
-import { transportForMailbox } from "@/lib/mail";
+import { decryptMailboxConfig, transportForMailbox } from "@/lib/mail";
 import { ensureDefaultWorkspace } from "@/lib/workspace";
 
 /** Long-running pipeline route — allow up to 30s on Vercel. */
@@ -19,7 +19,10 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       case "test": {
         const transport = transportForMailbox(mailbox);
         if (transport.verify) {
-          const result = await transport.verify();
+          // Pass the mailbox's own stored credentials — verify() with no
+          // config falls back to GMAIL_*/SMTP_* env vars, which are not set
+          // when the mailbox was connected via OAuth.
+          const result = await transport.verify(decryptMailboxConfig(mailbox.config));
           return ok({ test: result });
         }
         return ok({ test: { ok: true, message: "No verifier for this provider" } });

@@ -122,8 +122,8 @@ export class GmailTransport implements MailTransport {
     return replies;
   }
 
-  async verify(): Promise<{ ok: boolean; message: string }> {
-    const cfg = resolveGmailConfig({});
+  async verify(config?: unknown): Promise<{ ok: boolean; message: string }> {
+    const cfg = resolveGmailConfig(config ?? {});
     try {
       const token = await getAccessToken(cfg);
       const res = await fetch(`${GMAIL_BASE}/profile`, {
