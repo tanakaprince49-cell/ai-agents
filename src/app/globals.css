@@ -13,6 +13,15 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Never allow sideways page scroll — decorative layers and long content
+   (emails, URLs, tables) must clip at the viewport edge on mobile.
+   "clip" keeps position:sticky headers working, unlike overflow:hidden. */
+html,
+body {
+  overflow-x: clip;
+  max-width: 100vw;
+}
+
 body {
   background-color: #f6f9fe;
   background-image:

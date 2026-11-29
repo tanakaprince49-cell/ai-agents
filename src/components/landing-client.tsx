@@ -66,7 +66,7 @@ export function LandingClient({ modelName }: { modelName: string }) {
   const currentTab = WORKFLOW_TABS.find((t) => t.id === activeTab) ?? WORKFLOW_TABS[0];
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden">
+    <div className="relative min-h-screen overflow-x-clip">
       <LiquidOrbBackdrop />
 
       {/* Top Bar Contract: 3 zones separated by gap-8 */}

@@ -19,7 +19,7 @@ export default async function AppShell({
   const profile = getWorkspaceSettings(ws).profile ?? {};
 
   return (
-    <div className="relative flex min-h-screen flex-col lg:flex-row">
+    <div className="relative flex min-h-screen flex-col overflow-x-clip lg:flex-row">
       <LiquidOrbBackdrop />
       <SidebarNav
         active={active}
