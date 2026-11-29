@@ -2,7 +2,12 @@ import { IntentCategory, MessageDirection, MessageStatus } from "@/lib/enums";
 import { classifyReply } from "@/lib/ai";
 import { dispatchLeadAlert } from "@/lib/alerts/dispatcher";
 import { createMeetSpace } from "@/lib/meet";
-import { resolveGmailConfig } from "@/lib/mail/gmail-transport";
+import {
+  createGmailDraft,
+  ensureGmailLabel,
+  labelGmailMessage,
+  resolveGmailConfig,
+} from "@/lib/mail/gmail-transport";
 import { decryptMailboxConfig } from "@/lib/mail";
 import { getWorkspaceSettings } from "@/lib/workspace";
 import { db } from "@/lib/db";
@@ -129,6 +134,40 @@ export async function ingestInboundReply(
       classification.suggestedReply = `${
         classification.suggestedReply
       }\n\nYou can grab a time with me here: ${meetingLink}`.trim();
+    }
+  }
+
+  // Gmail integration niceties (best-effort — never block ingestion):
+  // label the processed reply so the owner can filter gdeck activity in
+  // Gmail, and for hot leads stage the suggested reply as a Gmail DRAFT in
+  // the original thread, ready to review and send.
+  if (mailbox.provider === "GMAIL_API") {
+    try {
+      const gmailCfg = resolveGmailConfig(decryptMailboxConfig(mailbox.config));
+      const cfgParsed = JSON.parse(mailbox.config ?? "{}") as Record<string, unknown>;
+      let labelId = typeof cfgParsed.gdeckLabelId === "string" ? cfgParsed.gdeckLabelId : null;
+      if (!labelId) {
+        labelId = await ensureGmailLabel(gmailCfg, "gdeck");
+        if (labelId) {
+          await db.mailbox.update({
+            where: { id: mailbox.id },
+            data: { config: JSON.stringify({ ...cfgParsed, gdeckLabelId: labelId }) },
+          });
+        }
+      }
+      if (labelId && inbound.gmailMessageId) {
+        await labelGmailMessage(gmailCfg, inbound.gmailMessageId, labelId);
+      }
+      if (classification.intentCategory === IntentCategory.POSITIVE_INTEREST && lead.email) {
+        await createGmailDraft(gmailCfg, {
+          to: lead.email,
+          subject: `Re: ${matched.subject ?? inbound.subject}`,
+          text: classification.suggestedReply,
+          threadId: inbound.threadId,
+        });
+      }
+    } catch (err) {
+      console.warn("[replies] gmail draft/label skipped:", err instanceof Error ? err.message : err);
     }
   }
 

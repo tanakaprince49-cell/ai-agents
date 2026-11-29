@@ -44,6 +44,8 @@ export type SendResult = {
 };
 
 export type InboundReply = {
+  /** Gmail message id (Gmail provider only) — needed to label the message. */
+  gmailMessageId?: string;
   fromEmail: string;
   fromName: string;
   subject: string;
