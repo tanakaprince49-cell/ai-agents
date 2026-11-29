@@ -57,7 +57,7 @@ export default async function SettingsPage({
               <span>
                 {engineReady
                   ? `${data.usage.rpmLimit}/min · ${data.usage.rpdLimit}/day rate protection`
-                  : "Add GEMINI_API_KEY in environment variables to enable live reasoning"}
+                  : "The AI engine is not configured yet — contact support to enable it"}
               </span>
             </div>
             <Meter

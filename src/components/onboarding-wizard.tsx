@@ -521,7 +521,7 @@ export function OnboardingWizard() {
                 </p>
                 <p className="mt-1.5 max-w-md text-sm text-slate-600">
                   {error ??
-                    "The AI engine is unreachable — check that GEMINI_API_KEY is set, then try again."}
+                    "The AI engine is temporarily unreachable — please try again in a moment, or contact support if it continues."}
                 </p>
                 <div className="mt-5 flex gap-2.5">
                   <button className="btn-secondary" onClick={back}>
