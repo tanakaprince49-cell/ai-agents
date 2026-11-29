@@ -51,7 +51,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
  * configured model returns NOT_FOUND, the provider walks this list and pins
  * the first model that works for the lifetime of the process.
  */
-const MODEL_FALLBACKS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash"];
+const MODEL_FALLBACKS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.0-flash-lite"];
 
 function isModelUnavailable(err: unknown): boolean {
   const text = `${(err as { message?: string })?.message ?? ""}`.toLowerCase();
@@ -96,6 +96,9 @@ export class GeminiProvider implements AIProvider {
     let rateLimitRetried = false;
 
     for (;;) {
+      // Hard time budget: walks/waits/retries must never exceed the
+      // serverless window — fail fast with the last real error, not a 504.
+      if (billableAttempts > 0 && Date.now() - started > 45_000) break;
       const model = candidates[candidateIndex];
       try {
         // First attempt may wait up to 5s for a per-minute slot; the retry
@@ -156,7 +159,8 @@ export class GeminiProvider implements AIProvider {
         // untouched (never retried, never logged as usage: nothing was spent).
         if (err instanceof RateLimitExceededError) throw err;
 
-        const modelGone = isModelUnavailable(err) && candidateIndex < candidates.length - 1;
+        const moreModels = candidateIndex < candidates.length - 1;
+        const modelGone = isModelUnavailable(err) && moreModels;
         await logAiUsage({
           model,
           operation: req.task,
@@ -167,14 +171,18 @@ export class GeminiProvider implements AIProvider {
           workspaceId: req.workspaceId ?? null,
         });
 
-        if (modelGone) {
+        // Model gone (404) OR this model's bucket is full right now (429/503
+        // "high demand" — Google meters limits PER MODEL, so a sibling model
+        // usually has room). Rejections are never billed, so walking the
+        // chain is free.
+        if ((modelGone || isRateLimitError(err)) && moreModels) {
           candidateIndex++;
-          continue; // 404s don't consume generation quota — try the next model
+          continue;
         }
 
-        // DAILY quota exhausted on Google's side: trip the circuit so every
-        // later call fails fast, and surface a clean reset-time message
-        // instead of Google's raw JSON blob.
+        // DAILY quota exhausted on the LAST available model: trip the circuit
+        // so every later call fails fast, and surface a clean reset-time
+        // message instead of Google's raw JSON blob.
         if (isDailyQuotaError(err)) {
           const retryMs = parseRetryAfterMs(err);
           const until = retryMs ? new Date(Date.now() + retryMs) : nextPacificMidnight();
@@ -185,10 +193,9 @@ export class GeminiProvider implements AIProvider {
           );
         }
 
-        // Per-minute 429: the rejection carries Google's retryDelay, and 429s
-        // are rejected BEFORE processing — never billed, and excluded from our
-        // own daily counter. So instead of bothering the user, wait out the
-        // window ONCE (capped to stay inside the serverless budget) and retry.
+        // Per-minute 429/503 on the LAST model in the chain: the rejection
+        // carries Google's retryDelay and is never billed — wait out the
+        // window ONCE (capped to stay inside the serverless budget).
         if (isRateLimitError(err)) {
           if (!rateLimitRetried) {
             const waitMs = parseRetryAfterMs(err) ?? 25_000;
