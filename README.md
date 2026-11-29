@@ -4,7 +4,7 @@
 
 Live at **https://gdeck.org** → *replace with your deployed URL — see Domain below*.
 
-> **Production-only build:** there is no demo mode, no mock providers, and no sample data. Real discovery requires a Serper key, the AI engine requires a Gemini key, and a password gate protects the dashboard.
+> **Production-only build:** there is no demo mode, no mock providers, and no sample data. Real discovery requires a Serper key, the AI engine requires a Groq key (Gemini optional as automatic backup), and a password gate protects the dashboard.
 
 ---
 
@@ -61,7 +61,8 @@ Design notes:
 | Env var | Required | Purpose |
 |---|---|---|
 | `DATABASE_URL` | ✅ | Postgres (Neon) — auto-injected when the Neon integration is connected, or paste `POSTGRES_URL_NON_POOLING` |
-| `GEMINI_API_KEY` | ✅ | Free key: [aistudio.google.com/apikey](https://aistudio.google.com/apikey) — defaults to the latest fast model with automatic fallback across the model lineup |
+| `GROQ_API_KEY` | ✅ | Free key: [console.groq.com](https://console.groq.com) — PRIMARY engine (huge free tier), model `openai/gpt-oss-120b` |
+| `GEMINI_API_KEY` | ➖ | Free key: [aistudio.google.com/apikey](https://aistudio.google.com/apikey) — defaults to the latest fast model with automatic fallback across the model lineup |
 | `SERPER_API_KEY` | ✅ | Free key (2,500 searches): [serper.dev](https://serper.dev) — powers real lead discovery |
 | `APP_PASSWORD` | ✅ | Dashboard login gate (any long random string) |
 | `APP_ENCRYPTION_KEY` | ✅ | AES-256-GCM key encrypting mailbox credentials (`openssl rand -hex 32`) |

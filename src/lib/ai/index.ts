@@ -1,6 +1,8 @@
 import { IntentCategory } from "@/lib/enums";
 import { env } from "@/lib/env";
+import { FailoverProvider } from "@/lib/ai/failover-provider";
 import { GeminiProvider } from "@/lib/ai/gemini-provider";
+import { GroqProvider } from "@/lib/ai/groq-provider";
 import { getAiUsageToday } from "@/lib/ai/rate-limiter";
 import {
   INTENT_CATEGORIES,
@@ -18,12 +20,18 @@ let providerInstance: AIProvider | null = null;
 
 export function getAiProvider(): AIProvider {
   if (providerInstance) return providerInstance;
-  if (!env.geminiApiKey) {
+  const providers: AIProvider[] = [];
+  // Primary: the high-throughput engine (free tier dwarfs the backup's).
+  if (env.groqApiKey) providers.push(new GroqProvider(env.groqApiKey, env.groqModel));
+  // Backup: walks its own model chain when the primary is out of capacity.
+  if (env.geminiApiKey) providers.push(new GeminiProvider(env.geminiApiKey, env.geminiModel));
+  if (providers.length === 0) {
     throw new Error(
       "The AI engine is not configured yet — the site owner needs to add the AI API key to the server environment variables.",
     );
   }
-  providerInstance = new GeminiProvider(env.geminiApiKey, env.geminiModel);
+  providerInstance =
+    providers.length === 1 ? providers[0] : new FailoverProvider(providers);
   return providerInstance;
 }
 
