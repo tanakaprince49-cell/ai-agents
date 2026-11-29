@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, ChevronUp, PenLine, RefreshCw, Send, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, PenLine, RefreshCw, Send, Trash2, X } from "lucide-react";
 import { Badge, ScoreBar } from "@/components/ui";
 import { CopyButton } from "@/components/copy-button";
 import {
@@ -56,7 +56,7 @@ export function LeadsClient({
   const [discovering, setDiscovering] = useState(false);
   const [discoveryNote, setDiscoveryNote] = useState<string | null>(null);
 
-  const act = async (leadId: string, action: "draft" | "approve" | "approve_send" | "discard") => {
+  const act = async (leadId: string, action: "draft" | "approve" | "approve_send" | "discard" | "delete") => {
     setBusyId(leadId);
     setNotice(null);
     try {
@@ -236,8 +236,22 @@ export function LeadsClient({
                       onClick={() => act(lead.id, "discard")}
                       disabled={busyId === lead.id}
                       aria-label="Archive prospect"
+                      title="Archive"
                     >
                       <X className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      className="btn-danger !px-2.5 !py-1.5 text-xs"
+                      onClick={() => {
+                        if (window.confirm(`Permanently delete ${lead.companyName}? This removes the lead, its emails, and its alerts — forever.`)) {
+                          act(lead.id, "delete");
+                        }
+                      }}
+                      disabled={busyId === lead.id}
+                      aria-label="Delete prospect permanently"
+                      title="Delete permanently"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
