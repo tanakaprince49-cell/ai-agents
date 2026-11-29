@@ -50,10 +50,12 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
  * configured model returns NOT_FOUND, the provider walks this list and pins
  * the first model that works for the lifetime of the process.
  */
-// Google retired the 2.x generation in late 2026 — its 404 responses point
-// at the current names. Order = newest stable flash first, then aliases and
-// the lite tier as independent capacity buckets.
+// Current generation first (Gemini 4 Hydrogen, Nov 2026), then the 3.x
+// flash tiers and aliases as independent capacity buckets. Google's 404
+// messages name successors when a generation retires; discovery covers the
+// rest automatically.
 const MODEL_FALLBACKS = [
+  "gemini-4-hydrogen",
   "gemini-3.8-flash",
   "gemini-flash-latest",
   "gemini-3.5-flash-lite",
