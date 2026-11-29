@@ -4,10 +4,11 @@
  *  Every template produces BOTH an HTML part and a clean plain-text part. */
 
 const LOGO_URL = "https://gdeck.org/images/gdeck-logo.png";
-/** Animated wind banner (the login screen's CoolBlueWindBackdrop rendered as
- *  a looping GIF — email clients strip CSS animations, GIF is the reliable
- *  way to animate email; Outlook shows its first frame, which is a complete
- *  static design). */
+/** Animated wind background (the login screen's CoolBlueWindBackdrop rendered
+ *  as a looping full-page GIF — email clients strip CSS animations, so a GIF
+ *  background is the reliable way to animate email; Outlook falls back to the
+ *  solid #f6f9fe canvas). Edges fade into the canvas color so cover-cropping
+ *  never shows seams. The white card floats on top, so text stays readable. */
 const WIND_URL = "https://gdeck.org/images/email-wind.gif";
 
 function esc(s: string): string {
@@ -47,7 +48,7 @@ function layout(opts: {
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>${esc(opts.subtitle)}</title></head>
 <body style="margin:0;padding:0;background-color:#f6f9fe;font-family:'DM Sans',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
   <div style="display:none;max-height:0;overflow:hidden;">${esc(opts.subtitle)}</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f6f9fe;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f6f9fe" background="${WIND_URL}" style="background-color:#f6f9fe;background-image:url('${WIND_URL}');background-repeat:no-repeat;background-position:center top;background-size:cover;">
     <tr><td align="center" style="padding:36px 16px 8px;">
 
       <!-- Brand header -->
@@ -59,9 +60,7 @@ function layout(opts: {
       <!-- Card -->
       <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background-color:#ffffff;border:1px solid #dbeafe;border-radius:16px;box-shadow:0 12px 32px rgba(37,99,235,0.08);">
         <tr>
-          <td bgcolor="#f6f9fe" style="border-radius:16px 16px 0 0;font-size:0;line-height:0;">
-            <img src="${WIND_URL}" width="600" alt="" style="display:block;width:100%;max-width:600px;height:auto;border-radius:16px 16px 0 0;" />
-          </td>
+          <td height="5" bgcolor="#2563eb" style="height:5px;border-radius:16px 16px 0 0;background:linear-gradient(90deg,#1d4ed8 0%,#2563eb 55%,#38bdf8 100%);font-size:0;line-height:0;">&nbsp;</td>
         </tr>
         <tr>
           <td style="padding:34px 36px 30px;">
