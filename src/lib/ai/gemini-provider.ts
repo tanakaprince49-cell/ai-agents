@@ -31,10 +31,9 @@ import { estimateTokens, nextPacificMidnight, sleep, utcTimeHM } from "@/lib/uti
  */
 const MAX_BILLABLE_ATTEMPTS = 2;
 const MAX_PROMPT_CHARS = 12_000;
-/** Shrinking per-attempt timeouts keep the worst case inside the 60s
- *  serverless budget: 5s acquire + 22s call + 4s backoff + 2s acquire + 16s
- *  retry = 49s, leaving room for the ≤10s parallel scrape. */
-const PER_ATTEMPT_TIMEOUT_MS = [22_000, 16_000];
+/** Per-attempt ceiling; the 45s hard budget in the loop is the real guard.
+ *  Overloaded models hang before failing, so don't cut them off early. */
+const PER_ATTEMPT_TIMEOUT_MS = [25_000, 20_000];
 
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   return Promise.race([
@@ -102,6 +101,7 @@ export class GeminiProvider implements AIProvider {
     let candidateIndex = 0;
     let billableAttempts = 0;
     let rateLimitRetried = false;
+    let transientRetried = false;
 
     for (;;) {
       // Hard time budget: walks/waits/retries must never exceed the
@@ -168,6 +168,7 @@ export class GeminiProvider implements AIProvider {
         if (err instanceof RateLimitExceededError) throw err;
 
         const moreModels = candidateIndex < candidates.length - 1;
+        const timedOut = /timed out/i.test(errorMessage(err));
         const modelGone = isModelUnavailable(err) && moreModels;
         await logAiUsage({
           model,
@@ -179,11 +180,11 @@ export class GeminiProvider implements AIProvider {
           workspaceId: req.workspaceId ?? null,
         });
 
-        // Model gone (404) OR this model's bucket is full right now (429/503
-        // "high demand" — Google meters limits PER MODEL, so a sibling model
-        // usually has room). Rejections are never billed, so walking the
-        // chain is free.
-        if ((modelGone || isRateLimitError(err)) && moreModels) {
+        // Walk to the next model — free and instant — when this one is gone
+        // (404), its capacity bucket is full (429/503 "high demand" — Google
+        // meters limits PER MODEL), or it is hanging (timeout = deep
+        // congestion). Rejections are never billed, so walking costs nothing.
+        if ((modelGone || isRateLimitError(err) || timedOut) && moreModels) {
           candidateIndex++;
           continue;
         }
@@ -216,10 +217,11 @@ export class GeminiProvider implements AIProvider {
           break;
         }
 
-        // Other transient errors (timeout, empty/non-JSON output): ONE retry
-        // max — every attempt risks burning daily quota.
-        if (billableAttempts < MAX_BILLABLE_ATTEMPTS) {
-          await sleep(Math.min(2 ** billableAttempts * 1000, 4_000) + Math.random() * 600);
+        // Other transient errors (empty/non-JSON output, network): ONE retry
+        // max, independent of model walks — walks are free, retries are not.
+        if (!transientRetried) {
+          transientRetried = true;
+          await sleep(2_000 + Math.random() * 600);
           continue;
         }
         break;
