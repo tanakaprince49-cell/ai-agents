@@ -129,7 +129,12 @@ export type AlertEmailPayload = {
 };
 
 export function alertEmailSubject(p: AlertEmailPayload): string {
-  return `Hot lead: ${p.lead.company} replied with interest - respond within ${p.urgencyMinutes} min`;
+  if (p.intent === "POSITIVE_INTEREST") {
+    return `Hot lead: ${p.lead.company} replied with interest - respond within ${p.urgencyMinutes} min`;
+  }
+  if (p.intent === "OBJECTION_OR_QUESTION") return `${p.lead.company} replied with a question`;
+  if (p.intent === "TIMING_LATER") return `${p.lead.company} replied - not right now`;
+  return `New reply from ${p.lead.company}`;
 }
 
 export function alertEmailHtml(p: AlertEmailPayload): string {
@@ -171,12 +176,27 @@ export function alertEmailHtml(p: AlertEmailPayload): string {
        </div>`
     : "";
 
+  const isHot = p.intent === "POSITIVE_INTEREST";
+  const isQuestion = p.intent === "OBJECTION_OR_QUESTION";
+  const isLater = p.intent === "TIMING_LATER";
   return layout({
-    pill: "Hot lead",
-    pillBg: "#fee2e2",
-    pillColor: "#b91c1c",
-    title: `${p.lead.company} replied with interest`,
-    subtitle: `A prospect just showed buying intent. Responding within ${p.urgencyMinutes} minutes gives you the best chance of converting.`,
+    pill: isHot ? "Hot lead" : isQuestion ? "Question" : isLater ? "Later" : "Reply received",
+    pillBg: isHot ? "#fee2e2" : isQuestion ? "#fef3c7" : isLater ? "#e0f2fe" : "#e0e7ff",
+    pillColor: isHot ? "#b91c1c" : isQuestion ? "#b45309" : isLater ? "#0369a1" : "#3730a3",
+    title: isHot
+      ? `${p.lead.company} replied with interest`
+      : isQuestion
+        ? `${p.lead.company} asked a question`
+        : isLater
+          ? `${p.lead.company} replied — not right now`
+          : `${p.lead.company} replied`,
+    subtitle: isHot
+      ? `A prospect just showed buying intent. Responding within ${p.urgencyMinutes} minutes gives you the best chance of converting.`
+      : isQuestion
+        ? "They engaged with your outreach and raised something. A fast, helpful answer keeps the deal warm."
+        : isLater
+          ? "The timing is not right for them yet. The suggested reply keeps the door open."
+          : "A prospect replied to your outreach. See the conversation and the suggested next step in gdeck.",
     body: `
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f8fbff" style="border:1px solid rgba(219,234,254,0.9);border-radius:12px;padding:10px 20px;background-color:rgba(248,251,255,0.5);">
         ${leadRows}

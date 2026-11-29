@@ -160,49 +160,53 @@ export async function ingestInboundReply(
     return { lead, classification, alert: null, suppressed: true };
   }
 
-  // 5. POSITIVE_INTEREST → instant owner alert (speed-to-lead)
-  if (classification.intentCategory === IntentCategory.POSITIVE_INTEREST) {
+  // 5. EVERY real reply alerts the owner — the alert appears in-app instantly
+  // (Interested Buyers + the sidebar badge) AND fans out to every configured
+  // channel (email, Telegram, Slack, Discord, webhook). POSITIVE_INTEREST
+  // additionally marks the lead HOT with a 15-minute urgency flag
+  // (speed-to-lead).
+  const isHot = classification.intentCategory === IntentCategory.POSITIVE_INTEREST;
+  if (isHot) {
     await db.lead.update({ where: { id: lead.id }, data: { status: "HOT" } });
-    const transcript = await buildTranscript(workspaceId, lead.id);
-    const openAlert = await db.leadReplyAlert.findFirst({
-      where: { leadId: lead.id, acknowledgedAt: null },
-    });
-    const transcriptJson = JSON.stringify(transcript);
-    const alert = openAlert
-      ? await db.leadReplyAlert.update({
-          where: { id: openAlert.id },
-          data: {
-            messageId: inboundMessage.id,
-            intentCategory: classification.intentCategory,
-            summary: classification.summary,
-            suggestedReply: classification.suggestedReply,
-            meetingLink,
-            transcript: transcriptJson,
-            alertedAt: new Date(),
-          },
-        })
-      : await db.leadReplyAlert.create({
-          data: {
-            workspaceId,
-            leadId: lead.id,
-            messageId: inboundMessage.id,
-            intentCategory: classification.intentCategory,
-            summary: classification.summary,
-            suggestedReply: classification.suggestedReply,
-            meetingLink,
-            transcript: transcriptJson,
-            urgencyMinutes: 15,
-          },
-        });
-
-    const channelResults = await dispatchLeadAlert({ workspaceId, alertId: alert.id });
-    await db.leadReplyAlert.update({
-      where: { id: alert.id },
-      data: { channelResults: JSON.stringify(channelResults) },
-    });
-
-    return { lead, classification, alert, suppressed: false };
   }
+  const transcript = await buildTranscript(workspaceId, lead.id);
+  const openAlert = await db.leadReplyAlert.findFirst({
+    where: { leadId: lead.id, acknowledgedAt: null },
+  });
+  const transcriptJson = JSON.stringify(transcript);
+  const alert = openAlert
+    ? await db.leadReplyAlert.update({
+        where: { id: openAlert.id },
+        data: {
+          messageId: inboundMessage.id,
+          intentCategory: classification.intentCategory,
+          summary: classification.summary,
+          suggestedReply: classification.suggestedReply,
+          meetingLink,
+          transcript: transcriptJson,
+          alertedAt: new Date(),
+          ...(isHot ? { urgencyMinutes: 15 } : {}),
+        },
+      })
+    : await db.leadReplyAlert.create({
+        data: {
+          workspaceId,
+          leadId: lead.id,
+          messageId: inboundMessage.id,
+          intentCategory: classification.intentCategory,
+          summary: classification.summary,
+          suggestedReply: classification.suggestedReply,
+          meetingLink,
+          transcript: transcriptJson,
+          urgencyMinutes: isHot ? 15 : 1440,
+        },
+      });
 
-  return { lead, classification, alert: null, suppressed: false };
+  const channelResults = await dispatchLeadAlert({ workspaceId, alertId: alert.id });
+  await db.leadReplyAlert.update({
+    where: { id: alert.id },
+    data: { channelResults: JSON.stringify(channelResults) },
+  });
+
+  return { lead, classification, alert, suppressed: false };
 }

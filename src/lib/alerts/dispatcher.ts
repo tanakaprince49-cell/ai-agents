@@ -59,6 +59,20 @@ async function payloadFromAlert(workspaceId: string, alertId: string): Promise<{
 
 // ── Channel formatters ────────────────────────────────────────────────────────
 
+function headline(p: AlertPayload): string {
+  if (p.intent === "POSITIVE_INTEREST") return `:fire: *HOT LEAD — ${p.lead.company}*`;
+  if (p.intent === "OBJECTION_OR_QUESTION") return `:question: *QUESTION — ${p.lead.company}*`;
+  if (p.intent === "TIMING_LATER") return `:hourglass: *LATER — ${p.lead.company}*`;
+  return `:email: *NEW REPLY — ${p.lead.company}*`;
+}
+
+function plainHeadline(p: AlertPayload): string {
+  if (p.intent === "POSITIVE_INTEREST") return `🔥 HOT LEAD: ${p.lead.company} replied with interest`;
+  if (p.intent === "OBJECTION_OR_QUESTION") return `❓ QUESTION: ${p.lead.company} replied`;
+  if (p.intent === "TIMING_LATER") return `⏳ LATER: ${p.lead.company} replied — not right now`;
+  return `✉️ NEW REPLY: ${p.lead.company}`;
+}
+
 function slackFormat(p: AlertPayload) {
   return {
     text: `🔥 HOT LEAD: ${p.lead.company} replied with interest`,
@@ -67,7 +81,7 @@ function slackFormat(p: AlertPayload) {
         type: "section",
         text: {
           type: "mrkdwn",
-          text: `:fire: *HOT LEAD — ${p.lead.company}* (fit ${p.lead.fitScore}/100)\n_${p.summary}_\n*Signal:* ${p.lead.buyingSignal ?? "n/a"}\n*Email:* ${p.lead.email ?? "n/a"}\n⏱ Respond within *${p.urgencyMinutes} minutes* for best conversion.`,
+          text: `${headline(p)} (fit ${p.lead.fitScore}/100)\n_${p.summary}_\n*Signal:* ${p.lead.buyingSignal ?? "n/a"}\n*Email:* ${p.lead.email ?? "n/a"}${p.intent === "POSITIVE_INTEREST" ? `\n⏱ Respond within *${p.urgencyMinutes} minutes* for best conversion.` : ""}`,
         },
       },
       { type: "section", text: { type: "mrkdwn", text: `*Suggested reply:*\n${p.suggestedReply ?? "—"}` } },
@@ -81,7 +95,7 @@ function slackFormat(p: AlertPayload) {
 
 function discordFormat(p: AlertPayload) {
   return {
-    content: `🔥 **HOT LEAD — ${p.lead.company}** replied with interest!`,
+    content: plainHeadline(p),
     embeds: [
       {
         title: `${p.lead.company} (fit ${p.lead.fitScore}/100)`,
@@ -90,7 +104,9 @@ function discordFormat(p: AlertPayload) {
           { name: "Buying signal", value: (p.lead.buyingSignal ?? "n/a").slice(0, 200) },
           { name: "Email", value: p.lead.email ?? "n/a" },
           { name: "Suggested reply", value: (p.suggestedReply ?? "—").slice(0, 1000) },
-          { name: "Speed-to-lead", value: `Respond within ${p.urgencyMinutes} minutes`, inline: true },
+          ...(p.intent === "POSITIVE_INTEREST"
+            ? [{ name: "Speed-to-lead", value: `Respond within ${p.urgencyMinutes} minutes`, inline: true }]
+            : []),
         ],
         url: p.dashboardUrl,
       },
@@ -102,11 +118,11 @@ function discordFormat(p: AlertPayload) {
 
 async function sendTelegram(cfg: { botToken: string; chatId: string }, p: AlertPayload): Promise<ChannelResult> {
   const text = [
-    `🔥 HOT LEAD: ${p.lead.company} (${p.lead.fitScore}/100)`,
+    `${plainHeadline(p)} (${p.lead.fitScore}/100)`,
     p.summary,
     p.lead.buyingSignal ? `Signal: ${p.lead.buyingSignal}` : "",
     p.lead.email ? `Email: ${p.lead.email}` : "",
-    `⏱ Respond within ${p.urgencyMinutes} min: ${p.dashboardUrl}`,
+    p.intent === "POSITIVE_INTEREST" ? `⏱ Respond within ${p.urgencyMinutes} min: ${p.dashboardUrl}` : p.dashboardUrl,
   ]
     .filter(Boolean)
     .join("\n");
