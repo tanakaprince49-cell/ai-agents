@@ -14,6 +14,7 @@ export type DiscoverySummary = {
   provider: string;
   candidatesFound: number;
   duplicatesSkipped: number;
+  noEmailDropped: number;
   scored: number;
   qualified: number;
   verified: number;
@@ -51,6 +52,7 @@ export async function runDiscovery(
       provider: provider.name,
       candidatesFound: 0,
       duplicatesSkipped: 0,
+      noEmailDropped: 0,
       scored: 0,
       qualified: 0,
       verified: 0,
@@ -97,6 +99,7 @@ export async function runDiscovery(
       provider: provider.name,
       candidatesFound: candidates.length,
       duplicatesSkipped,
+      noEmailDropped: 0,
       scored: 0,
       qualified: 0,
       verified: 0,
@@ -114,42 +117,63 @@ export async function runDiscovery(
     }),
   );
 
+  // 3b. HARD GATE: only prospects with a real email address continue.
+  // Results without any email are dropped BEFORE scoring — they never
+  // become leads, never enter the queue, and never consume quota.
+  let noEmailDropped = 0;
+  const withEmail: {
+    candidate: (typeof toProcess)[number];
+    email: string;
+  }[] = [];
+  for (const p of profiles) {
+    const email =
+      p.candidate.email ??
+      (p.profile?.emails.length ? pickBestEmail(p.profile.emails) : null);
+    if (!email) {
+      noEmailDropped++;
+      continue;
+    }
+    withEmail.push({ candidate: p.candidate, email });
+  }
+  if (noEmailDropped > 0) {
+    notes.push(
+      `${noEmailDropped} prospect${noEmailDropped === 1 ? "" : "s"} dropped — no email address found.`,
+    );
+  }
+
   // 4. Batch-score prospects against the ICP (5–10 per Gemini call)
   const icpSummary = buildIcpSummary(campaign);
   const scored: {
     candidate: (typeof toProcess)[number];
-    email: string | null;
+    email: string;
     signal: string;
     fitScore: number;
     reason: string;
   }[] = [];
 
-  for (let i = 0; i < toProcess.length; i += BATCH_SIZE) {
-    const batch = toProcess.slice(i, i + BATCH_SIZE);
+  for (let i = 0; i < withEmail.length; i += BATCH_SIZE) {
+    const batch = withEmail.slice(i, i + BATCH_SIZE);
     const results = await scoreProspects({
       icpSummary,
       threshold: env.qualifyThreshold,
       workspaceId,
-      prospects: batch.map((c) => ({
-        id: c.domain,
-        companyName: c.companyName,
-        domain: c.domain,
-        snippet: c.snippet,
-        signalEvidence: c.signalEvidence,
+      prospects: batch.map((item) => ({
+        id: item.candidate.domain,
+        companyName: item.candidate.companyName,
+        domain: item.candidate.domain,
+        snippet: item.candidate.snippet,
+        signalEvidence: item.candidate.signalEvidence,
       })),
     });
     const byId = new Map(results.map((r) => [r.id, r]));
-    for (const c of batch) {
+    for (const item of batch) {
+      const c = item.candidate;
       const r = byId.get(c.domain);
       if (!r) continue;
       if (r.qualified && r.fitScore >= env.qualifyThreshold) {
-        const batchProfile = profiles.find((p) => p.candidate.domain === c.domain);
-        const scrapedEmail = batchProfile?.profile?.emails.length
-          ? pickBestEmail(batchProfile.profile.emails)
-          : null;
         scored.push({
           candidate: c,
-          email: c.email ?? scrapedEmail,
+          email: item.email,
           signal: truncate(r.buyingSignal || c.signalEvidence || "No clear buying signal observed", 200),
           fitScore: r.fitScore,
           reason: r.reason,
@@ -228,7 +252,8 @@ export async function runDiscovery(
     provider: provider.name,
     candidatesFound: candidates.length,
     duplicatesSkipped,
-    scored: toProcess.length,
+    noEmailDropped,
+    scored: withEmail.length,
     qualified: createdIds.length,
     verified: verification.verified + verification.risky,
     drafted,

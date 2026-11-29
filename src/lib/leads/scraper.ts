@@ -100,6 +100,42 @@ export async function scrapeSite(rawUrl: string): Promise<SiteProfile> {
       found.add(m[1].trim().toLowerCase());
     }
     for (const m of bodyText.match(EMAIL_RE) ?? []) found.add(m.toLowerCase());
+
+    // No email on the homepage? Follow up to 2 contact-ish pages — that is
+    // where small businesses actually publish their address.
+    if (found.size === 0) {
+      const origin = new URL(url).origin;
+      const contactUrls = new Set<string>();
+      $("a[href]").each((_i, el) => {
+        if (contactUrls.size >= 2) return;
+        const href = ($(el).attr("href") ?? "").trim();
+        if (!/contact|about|impressum/i.test(href)) return;
+        try {
+          const u = new URL(href, url);
+          if (u.origin === origin) contactUrls.add(u.toString().split("#")[0]);
+        } catch {
+          // ignore malformed hrefs
+        }
+      });
+      if (contactUrls.size === 0) {
+        contactUrls.add(`${origin}/contact`);
+        contactUrls.add(`${origin}/contact-us`);
+      }
+      for (const contactUrl of Array.from(contactUrls).slice(0, 2)) {
+        try {
+          const contactHtml = await fetchText(contactUrl, 4_000);
+          for (const m of contactHtml.matchAll(/mailto:([^"'?]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/gi)) {
+            found.add(m[1].trim().toLowerCase());
+          }
+          const contactText = cheerio.load(contactHtml)("body").text();
+          for (const m of contactText.match(EMAIL_RE) ?? []) found.add(m.toLowerCase());
+        } catch {
+          // page missing or unreachable — try the next candidate
+        }
+        if (found.size > 0) break;
+      }
+    }
+
     profile.emails = Array.from(found).slice(0, 5);
 
     // social links
