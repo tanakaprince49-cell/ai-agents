@@ -27,6 +27,9 @@ export async function middleware(req: NextRequest) {
     pathname === "/" || // public landing page (also checked by Google verification)
     pathname === "/privacy.html" || // public legal pages — required for OAuth verification
     pathname === "/terms.html" ||
+    pathname === "/robots.txt" || // SEO infrastructure — must be crawlable
+    pathname === "/sitemap.xml" ||
+    pathname === "/manifest.webmanifest" ||
     pathname === "/login" ||
     pathname.startsWith("/api/auth") ||
     pathname === "/api/health" ||
