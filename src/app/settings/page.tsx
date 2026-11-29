@@ -1,5 +1,5 @@
 import AppShell from "@/components/app-shell";
-import { Badge, Meter, PageHeader } from "@/components/ui";
+import { Badge, PageHeader } from "@/components/ui";
 import { getSettingsPageData } from "@/lib/queries";
 import { ensureDefaultWorkspace } from "@/lib/workspace";
 import { env } from "@/lib/env";
@@ -15,7 +15,6 @@ export default async function SettingsPage({
 }) {
   const ws = await ensureDefaultWorkspace();
   const data = await getSettingsPageData(ws.id);
-  const engineReady = Boolean(env.geminiApiKey);
 
   return (
     <AppShell active="settings">
@@ -46,30 +45,6 @@ export default async function SettingsPage({
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
         <div className="space-y-5">
           <MailboxManager mailboxes={data.mailboxes} googleConfigured={googleAuthConfigured()} />
-          <div className="card p-6">
-            <h2 className="mb-1.5 font-display text-base font-semibold text-slate-900">
-              Engine Capacity
-            </h2>
-            <div className="mb-4 flex flex-wrap items-center gap-2 text-xs text-slate-600">
-              <Badge tone={engineReady ? "emerald" : "rose"}>
-                {engineReady ? "Live Engine" : "Engine Offline"}
-              </Badge>
-              <span>
-                {engineReady
-                  ? `${data.usage.rpmLimit}/min · ${data.usage.rpdLimit}/day rate protection`
-                  : "The AI engine is not configured yet — contact support to enable it"}
-              </span>
-            </div>
-            <Meter
-              value={data.usage.requestsToday}
-              max={data.usage.rpdLimit}
-              label="Requests used today"
-            />
-            <p className="mt-3 font-mono text-[11px] tabular-nums text-slate-500">
-              Engine: Max AI · {data.usage.tokensToday.toLocaleString()} tokens today ·
-              batched scoring &amp; automatic quota protection
-            </p>
-          </div>
         </div>
 
         <div className="space-y-5">
