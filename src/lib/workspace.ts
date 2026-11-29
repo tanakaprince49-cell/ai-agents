@@ -24,6 +24,19 @@ export type UserProfile = {
   onboardedAt?: string;
 };
 
+export type AgentName = "ORCHESTRATOR" | "COMPETITOR_RESEARCH" | "EMAIL_OUTREACH";
+
+export type AgentRunEntry = {
+  id: string;
+  agent: AgentName;
+  /** e.g. morning_plan, evening_summary, daily_scan, pipeline */
+  kind: string;
+  status: "OK" | "SKIPPED" | "ERROR";
+  summary: string;
+  data?: unknown;
+  createdAt: string;
+};
+
 export type WorkspaceSettings = {
   alertChannels?: AlertChannels;
   safety?: {
@@ -35,6 +48,11 @@ export type WorkspaceSettings = {
   /** Owner's scheduling link (Calendly etc.) — included by the AI when a
    *  prospect shows buying intent. No extra Google scopes needed. */
   schedulingLink?: string;
+  /** Competitor names the Competitor Research agent scans every morning. */
+  competitors?: string[];
+  /** Rolling agent run log (newest last, capped) — powers the dashboard
+   *  "Your AI Team" card. Stored here so no schema migration is needed. */
+  agentRuns?: AgentRunEntry[];
   /** Last successful onboarding analysis, keyed by a hash of its inputs.
    *  Retries/double-clicks with identical inputs are served from here
    *  instead of burning another Gemini call. */

@@ -2,7 +2,14 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { getAiUsageToday } from "@/lib/ai/rate-limiter";
-import { getWorkspaceSettings, parseJsonField, type WorkspaceSettings } from "@/lib/workspace";
+import {
+  getWorkspaceSettings,
+  parseJsonField,
+  type AgentName,
+  type AgentRunEntry,
+  type WorkspaceSettings,
+} from "@/lib/workspace";
+import { summarizeAgentRuns } from "@/lib/agents/run-log";
 import { LeadStatus, MessageDirection, MessageStatus } from "@/lib/enums";
 import { startOfLocalDay } from "@/lib/utils";
 
@@ -31,6 +38,11 @@ export type DashboardStats = {
     lastDiscoveryAt: string | null;
   } | null;
   workspace: { name: string; planTier: string; monthlyLeadQuota: number; leadsUsedThisMonth: number };
+  agents: {
+    competitors: string[];
+    latest: Record<AgentName, AgentRunEntry | null>;
+    recent: AgentRunEntry[];
+  };
 };
 
 export async function getDashboardStats(workspaceId: string): Promise<DashboardStats> {
@@ -97,6 +109,11 @@ export async function getDashboardStats(workspaceId: string): Promise<DashboardS
       monthlyLeadQuota: workspace.monthlyLeadQuota,
       leadsUsedThisMonth: workspace.leadsUsedThisMonth,
     },
+    agents: (() => {
+      const settings = getWorkspaceSettings(workspace);
+      const { latest, recent } = summarizeAgentRuns(settings);
+      return { competitors: settings.competitors ?? [], latest, recent };
+    })(),
   };
 }
 
@@ -253,6 +270,7 @@ export async function getSettingsPageData(workspaceId: string) {
       alertChannels: settings.alertChannels ?? {},
       safety: settings.safety ?? {},
       schedulingLink: settings.schedulingLink ?? "",
+      competitors: settings.competitors ?? [],
     },
     profile: settings.profile ?? {},
     owner: { email: workspace.owner.email, name: workspace.owner.name },

@@ -8,19 +8,67 @@ Live at **https://gdeck.org** → *replace with your deployed URL — see Domain
 
 ---
 
+## The agent team
+
+gdeck runs as a small team of three scheduled agents that share your workspace
+database. Two Vercel Cron ticks a day drive everything (Hobby-plan friendly):
+
+```
+                    ┌──────────────── Vercel Cron ─────────────────┐
+                    │   08:00 UTC (morning)    17:00 UTC (evening) │
+                    └───────────┬────────────────────┬─────────────┘
+                                ▼                    ▼
+                    ┌────────────────────┐   ┌────────────────────┐
+                    │  /api/cron/morning │   │  /api/cron/evening │
+                    └───────────┬────────┘   └─────────┬──────────┘
+                                ▼                      ▼
+   ┌────────────────────────────────────────────────────────────────┐
+   │                     Agent run order (daily)                     │
+   │                                                                 │
+   │  morning:  Orchestrator → Competitor Research → Email Outreach  │
+   │  evening:  Email Outreach → Orchestrator                        │
+   └───────────────────────────────┬─────────────────────────────────┘
+                                   ▼
+                ┌────────────────────────────────────┐
+                │   Workspace DB (shared state)      │
+                │   campaigns · leads · messages ·   │
+                │   mailboxes · agent run log (60)   │
+                └────────────────────────────────────┘
+```
+
+| Agent | Responsibility | Schedule |
+|---|---|---|
+| **Orchestrator** | Writes the morning plan + evening summary shown on your dashboard | 08:00 & 17:00 UTC |
+| **Competitor Research** | Daily web scan of the competitors you track in Settings — fresh mentions, launches, moves | 08:00 UTC |
+| **Email Outreach** | Finds new prospects (Full Auto campaigns), verifies, scores, drafts, sends (max 3/day, business hours), ingests replies | 08:00 & 17:00 UTC |
+
+Design notes:
+
+- **Review mode vs Full Auto** — campaigns in Review mode are never touched by
+  the automatic scan; you approve every draft. Switch any time in Settings.
+- **Zero AI quota burn for ops** — the Orchestrator and Competitor Research
+  agents are fully deterministic; AI calls are reserved for prospect scoring
+  and email drafting.
+- **Run history** — every agent run is appended to a rolling 60-entry log per
+  workspace and surfaced in the dashboard "Your AI Team" card.
+- **Safety gates are non-negotiable** — daily caps, business-hours windows,
+  random send spacing, and bounce auto-pause apply in both modes.
+
+---
+
 ## 1. Production setup (Vercel + Neon)
 
 | Env var | Required | Purpose |
 |---|---|---|
 | `DATABASE_URL` | ✅ | Postgres (Neon) — auto-injected when the Neon integration is connected, or paste `POSTGRES_URL_NON_POOLING` |
-| `GEMINI_API_KEY` | ✅ | Free key: [aistudio.google.com/apikey](https://aistudio.google.com/apikey) — model `gemini-flash-latest` (auto-fallback on 404) |
+| `GEMINI_API_KEY` | ✅ | Free key: [aistudio.google.com/apikey](https://aistudio.google.com/apikey) — defaults to the latest fast model with automatic fallback across the model lineup |
 | `SERPER_API_KEY` | ✅ | Free key (2,500 searches): [serper.dev](https://serper.dev) — powers real lead discovery |
 | `APP_PASSWORD` | ✅ | Dashboard login gate (any long random string) |
 | `APP_ENCRYPTION_KEY` | ✅ | AES-256-GCM key encrypting mailbox credentials (`openssl rand -hex 32`) |
 | `APP_URL` | ✅ | `https://gdeck.org` — used in alert links |
 | `CRON_SECRET` | ✅ | Protects Vercel Cron endpoints |
 | `BUSINESS_TIMEZONE` | ➖ | e.g. `Africa/Harare` — business-hours sending window |
-| `MAILBOX_DAILY_LIMIT` | ➖ | Per-mailbox daily cap (default `35`) |
+| `MAILBOX_DAILY_LIMIT` | ➖ | Per-mailbox daily cap (default `3`, hard max `3` — safe sending volume) |
 | `MAX_BOUNCE_RATE_PERCENT` | ➖ | Auto-pause threshold (default `2`) |
 | Alert channels | ➖ | `ALERT_EMAIL_TO`(+SMTP), `TELEGRAM_BOT_TOKEN`/`CHAT_ID`, `SLACK_WEBHOOK_URL`, `DISCORD_WEBHOOK_URL`, `GENERIC_WEBHOOK_URL` — or configure in Settings |
 

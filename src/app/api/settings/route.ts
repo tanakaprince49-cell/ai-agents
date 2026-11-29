@@ -24,6 +24,7 @@ type Body = {
   };
   workspaceName?: string;
   schedulingLink?: string;
+  competitors?: string[];
 };
 
 export async function POST(req: Request) {
@@ -43,6 +44,14 @@ export async function POST(req: Request) {
             ? { schedulingLink: body.schedulingLink.trim().slice(0, 300) || undefined }
             : {}),
           ...(body.safety ? { safety: { ...current.safety, ...body.safety } } : {}),
+          ...(body.competitors !== undefined
+            ? {
+                competitors: body.competitors
+                  .map((c) => String(c).trim().slice(0, 80))
+                  .filter(Boolean)
+                  .slice(0, 10),
+              }
+            : {}),
         }),
       },
     });

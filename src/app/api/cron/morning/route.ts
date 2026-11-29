@@ -1,20 +1,19 @@
 import { apiError, assertCronAccess, ok, unauthorized } from "@/lib/api";
-import { db } from "@/lib/db";
-import { pollWorkspaceInbox } from "@/lib/inbox/poller";
-import { runDiscovery } from "@/lib/pipeline/discovery";
-import { processSendQueue } from "@/lib/pipeline/outreach";
+import { runCompetitorResearch } from "@/lib/agents/competitor-research";
+import { runEmailOutreachAgent } from "@/lib/agents/email-outreach";
+import { runMorningPlan } from "@/lib/agents/orchestrator";
 import { listWorkspaceIds } from "@/lib/workspace";
 
 /** Long-running pipeline route — allow up to 60s on Vercel. */
 export const maxDuration = 60;
 
 /**
- * Morning tick (once daily, Vercel Hobby-safe):
- *   1. Full Auto campaigns scan for fresh prospects (verify -> score ->
- *      draft -> queue; the draft step already kicks the send queue)
- *   2. Send queue processes anything pending inside the safety gates
- *   3. Inboxes are polled for replies
- * Review-first campaigns are never touched by the scan.
+ * Morning tick (once daily, Vercel Hobby-safe) — the agent team starts the day:
+ *   1. Orchestrator writes the morning plan
+ *   2. Competitor Research refreshes intel on tracked competitors
+ *   3. Email Outreach scans for fresh prospects (Full Auto campaigns only),
+ *      sends queued mail inside the safety gates, and ingests replies
+ * Agents run sequentially per workspace so the shared run log stays consistent.
  */
 export async function GET(req: Request) {
   if (!assertCronAccess(req)) return unauthorized();
@@ -23,21 +22,20 @@ export async function GET(req: Request) {
     const results = [];
     for (const id of ids) {
       const r: Record<string, unknown> = { workspaceId: id };
-      const campaign = await db.campaign.findFirst({
-        where: { workspaceId: id, status: { in: ["ACTIVE", "DRAFT"] }, approvalMode: "AUTOPILOT" },
-        orderBy: { createdAt: "desc" },
-        select: { id: true },
-      });
-      const [discovery, sends, replies] = await Promise.allSettled([
-        campaign
-          ? runDiscovery(id, campaign.id)
-          : Promise.resolve("skipped — campaign is in Review mode"),
-        processSendQueue(id),
-        pollWorkspaceInbox(id),
-      ]);
-      r.discovery = discovery.status === "fulfilled" ? discovery.value : String(discovery.reason);
-      r.sends = sends.status === "fulfilled" ? sends.value : String(sends.reason);
-      r.replies = replies.status === "fulfilled" ? replies.value : String(replies.reason);
+      try {
+        // Sequential on purpose: agents share the workspace run log.
+        const plan = await runMorningPlan(id);
+        const competitors = await runCompetitorResearch(id);
+        const outreach = await runEmailOutreachAgent(id, { withDiscovery: true });
+        r.plan = plan.summary;
+        r.competitorsTracked = competitors.tracked;
+        r.outreach = {
+          sent: outreach.sends?.sent ?? 0,
+          replies: outreach.replies?.matched ?? 0,
+        };
+      } catch (err) {
+        r.error = err instanceof Error ? err.message : String(err);
+      }
       results.push(r);
     }
     return ok({ results });

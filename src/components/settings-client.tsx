@@ -686,6 +686,111 @@ export function SchedulingCard({ schedulingLink }: { schedulingLink?: string }) 
   );
 }
 
+export function CompetitorsCard({ competitors }: { competitors: string[] }) {
+  const router = useRouter();
+  const [items, setItems] = useState<string[]>(competitors ?? []);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+
+  const save = async (next: string[], successNote: string) => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ competitors: next }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json.error ?? "Failed");
+      setItems(next);
+      setNote(successNote);
+      router.refresh();
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const add = () => {
+    const name = draft.trim().slice(0, 80);
+    if (!name || busy) return;
+    if (items.some((c) => c.toLowerCase() === name.toLowerCase())) {
+      setDraft("");
+      return;
+    }
+    if (items.length >= 10) {
+      setNote("Track up to 10 competitors.");
+      return;
+    }
+    setDraft("");
+    void save([...items, name], "Competitor added — first scan tomorrow morning.");
+  };
+
+  const remove = (name: string) => {
+    if (busy) return;
+    void save(
+      items.filter((c) => c !== name),
+      "Competitor removed.",
+    );
+  };
+
+  return (
+    <div className="card p-6">
+      <h2 className="mb-1 font-display text-base font-semibold text-slate-900">
+        Competitor Tracking
+      </h2>
+      <p className="mb-4 text-xs leading-relaxed text-slate-500">
+        Your Competitor Research agent scans the web for these companies every morning and
+        surfaces fresh mentions, launches, and moves on your dashboard.
+      </p>
+      {items.length > 0 ? (
+        <div className="mb-3 flex flex-wrap gap-2">
+          {items.map((name) => (
+            <span
+              key={name}
+              className="inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50/80 px-3 py-1 text-xs font-medium text-blue-700"
+            >
+              {name}
+              <button
+                type="button"
+                aria-label={`Remove ${name}`}
+                onClick={() => remove(name)}
+                disabled={busy}
+                className="text-blue-400 transition-colors hover:text-rose-500"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-3">
+        <input
+          className="input max-w-md flex-1"
+          type="text"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              add();
+            }
+          }}
+          placeholder="Competitor name, e.g. Acme Corp"
+        />
+        <button className="btn-primary text-xs" onClick={add} disabled={busy || !draft.trim()}>
+          <Plus className="h-3.5 w-3.5" />
+          {busy ? "Saving…" : "Track"}
+        </button>
+        {note ? <span className="text-xs font-medium text-blue-700">{note}</span> : null}
+      </div>
+    </div>
+  );
+}
+
 export function PlanCard({
   planTier,
   quota,
