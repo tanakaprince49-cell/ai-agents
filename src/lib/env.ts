@@ -19,6 +19,8 @@ export const env = {
 
   // AI engine (Gemini — production only)
   freeMonthlyQuota: num("FREE_MONTHLY_QUOTA", 1000),
+  googleClientId: str("GOOGLE_CLIENT_ID"),
+  googleClientSecret: str("GOOGLE_CLIENT_SECRET"),
   groqApiKey: str("GROQ_API_KEY"),
   groqModel: str("GROQ_MODEL", "openai/gpt-oss-120b"),
   geminiApiKey: str("GEMINI_API_KEY"),

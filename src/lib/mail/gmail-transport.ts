@@ -26,8 +26,13 @@ type GmailMessage = {
 export function resolveGmailConfig(rawConfig: unknown): MailboxConfig {
   const cfg = parseJsonField<MailboxConfig>(rawConfig, {});
   return {
-    clientId: cfg.clientId || env.gmail.clientId,
-    clientSecret: cfg.clientSecret || env.gmail.clientSecret,
+    // Prefer the CURRENT env client creds: the stored copies go stale the
+    // moment the Google OAuth client is rotated or its secret is reset, and
+    // a stale pair kills the refresh-token exchange with "invalid_client".
+    // The refresh token itself stays valid across secret resets for the
+    // same client, so env-first self-heals without a reconnect.
+    clientId: env.googleClientId || cfg.clientId || env.gmail.clientId,
+    clientSecret: env.googleClientSecret || cfg.clientSecret || env.gmail.clientSecret,
     refreshToken: cfg.refreshToken || env.gmail.refreshToken,
     userEmail: cfg.userEmail || env.gmail.userEmail,
   };
