@@ -4,7 +4,6 @@ import { GeminiProvider } from "@/lib/ai/gemini-provider";
 import { getAiUsageToday } from "@/lib/ai/rate-limiter";
 import {
   INTENT_CATEGORIES,
-  OPT_OUT_LINE,
   type AIProvider,
   type DraftLeadInput,
   type DraftOutput,
@@ -198,7 +197,7 @@ STRICT RULES for every email:
 5. CTA: ONE low-friction question e.g. "Worth a quick 5-minute chat this week?"
 6. SIGN-OFF: the last line is the sender's name exactly as given in SENDER.
 7. ABSOLUTE STYLE RULE: NEVER use a comma anywhere. NEVER use a dash of any kind (no hyphen no en dash no em dash). Write short clean sentences separated by full stops only. This rule is absolute and applies to the subject line too.
-8. Do NOT add an unsubscribe line — the system appends it automatically.${jsonShapeHint(shape)}`;
+8. NEVER add an unsubscribe line, opt-out note, or P.S. of any kind. The sign-off is the end of the email.${jsonShapeHint(shape)}`;
 
   const res = await provider.generateJSON<{ results: DraftOutput[] }>({
     task: "draft_emails",
@@ -219,7 +218,6 @@ STRICT RULES for every email:
       body = `Hi ${lead.contactName ? lead.contactName.split(/\s+/)[0] : "there"},\n\n${input.offerSummary}\n\nWorth a quick 5-minute chat this week?`;
     }
     body = enforceWordLimit(body);
-    if (!/unsubscribe/i.test(body)) body += `\n\n${OPT_OUT_LINE}`;
     return {
       id: lead.id,
       subject: sanitizeStyle((r?.subject ?? `Quick idea for ${lead.companyName}`).trim().slice(0, 120)),
@@ -318,7 +316,7 @@ export {
   QuotaExhaustedError,
   RateLimitExceededError,
 } from "@/lib/ai/rate-limiter";
-export { INTENT_CATEGORIES, OPT_OUT_LINE } from "@/lib/ai/types";
+export { INTENT_CATEGORIES } from "@/lib/ai/types";
 export type {
   AIProvider,
   DraftLeadInput,
