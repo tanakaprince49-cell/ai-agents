@@ -891,8 +891,22 @@ export function TestOutreachCard() {
       const res = await fetch("/api/replies/poll", { method: "POST" });
       const json = await res.json();
       if (!res.ok || !json.ok) throw new Error(json.error ?? "Check failed");
-      const r = (json.result ?? {}) as { repliesFound?: number; matched?: number };
-      if ((r.matched ?? 0) > 0) {
+      const r = (json.result ?? {}) as {
+        repliesFound?: number;
+        matched?: number;
+        mailboxesPolled?: number;
+        errors?: string[];
+      };
+      if ((r.errors?.length ?? 0) > 0) {
+        const first = r.errors?.[0] ?? "";
+        setNote(
+          /403|401|insufficient|unauthorized/i.test(first)
+            ? `Gmail refused the inbox check (${first.slice(0, 120)}). Fix: disconnect and reconnect your sending mailbox below so it re-grants read access.`
+            : `Inbox check hit an error: ${first.slice(0, 140)}`,
+        );
+      } else if ((r.mailboxesPolled ?? 0) === 0) {
+        setNote("No active mailbox to check — connect Gmail below first.");
+      } else if ((r.matched ?? 0) > 0) {
         setNote("✓ Reply detected! Open Interested Buyers to see the alert.");
       } else if ((r.repliesFound ?? 0) > 0) {
         setNote("Inbox checked — new mail found, but it did not match an outreach thread. Reply to the test outreach email first, then check again.");
