@@ -19,7 +19,7 @@ export const env = {
 
   // AI engine (Gemini — production only)
   geminiApiKey: str("GEMINI_API_KEY"),
-  geminiModel: str("GEMINI_MODEL", "gemini-flash-latest"),
+  geminiModel: str("GEMINI_MODEL", "gemini-3.8-flash"),
   geminiRpmLimit: Math.max(1, num("GEMINI_RPM_LIMIT", 10)),
   // Matches the REAL free-tier daily quota (observed: 20 req/day). Raise via
   // env only after upgrading the Google AI Studio plan — guessing high here
