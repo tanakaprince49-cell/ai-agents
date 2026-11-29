@@ -93,6 +93,7 @@ export class GeminiProvider implements AIProvider {
     const candidates = this.modelCandidates();
     let candidateIndex = 0;
     let billableAttempts = 0;
+    let rateLimitRetried = false;
 
     for (;;) {
       const model = candidates[candidateIndex];
@@ -184,10 +185,21 @@ export class GeminiProvider implements AIProvider {
           );
         }
 
-        // Per-minute 429: never auto-retry. An instant second attempt almost
-        // certainly fails again and still gets logged — fail fast instead;
-        // the caller's message tells the user to wait ~30s.
-        if (isRateLimitError(err)) break;
+        // Per-minute 429: the rejection carries Google's retryDelay, and 429s
+        // are rejected BEFORE processing — never billed, and excluded from our
+        // own daily counter. So instead of bothering the user, wait out the
+        // window ONCE (capped to stay inside the serverless budget) and retry.
+        if (isRateLimitError(err)) {
+          if (!rateLimitRetried) {
+            const waitMs = parseRetryAfterMs(err) ?? 25_000;
+            if (waitMs <= 35_000) {
+              rateLimitRetried = true;
+              await sleep(waitMs + 500 + Math.random() * 500);
+              continue;
+            }
+          }
+          break;
+        }
 
         // Other transient errors (timeout, empty/non-JSON output): ONE retry
         // max — every attempt risks burning daily quota.
@@ -201,7 +213,7 @@ export class GeminiProvider implements AIProvider {
 
     if (isRateLimitError(lastError)) {
       throw new RateLimitExceededError(
-        "Max AI is busy right now — wait about 30 seconds and try again.",
+        "Max AI is busy right now — wait about a minute and try again.",
       );
     }
     // Never leak raw provider errors (they can name the vendor or dump JSON).
