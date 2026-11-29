@@ -1,6 +1,8 @@
 import { apiError, ok, readJson } from "@/lib/api";
 import { db } from "@/lib/db";
-import { decryptMailboxConfig, transportForMailbox } from "@/lib/mail";
+import { decryptMailboxConfig, transportForMailbox, withMailboxConfig } from "@/lib/mail";
+import { generateMessageId } from "@/lib/mail/mime";
+import { mailboxTestEmailHtml, mailboxTestEmailText } from "@/lib/mail/templates";
 import { ensureDefaultWorkspace } from "@/lib/workspace";
 
 /** Long-running pipeline route — allow up to 30s on Vercel. */
@@ -23,9 +25,39 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           // config falls back to GMAIL_*/SMTP_* env vars, which are not set
           // when the mailbox was connected via OAuth.
           const result = await transport.verify(decryptMailboxConfig(mailbox.config));
-          return ok({ test: result });
+          if (!result.ok) return ok({ test: result });
         }
-        return ok({ test: { ok: true, message: "No verifier for this provider" } });
+        // Real end-to-end proof: send an actual test email to the mailbox
+        // itself, so the user can see it land in their own inbox.
+        try {
+          await transport.send(
+            withMailboxConfig(
+              {
+                from: mailbox.email,
+                to: mailbox.email,
+                subject: "Your gdeck mailbox is connected",
+                text: mailboxTestEmailText(mailbox.email, mailbox.provider),
+                html: mailboxTestEmailHtml(mailbox.email, mailbox.provider),
+                messageId: generateMessageId("test", mailbox.email.split("@")[1] ?? undefined),
+                config: undefined,
+              },
+              mailbox,
+            ),
+          );
+          return ok({
+            test: {
+              ok: true,
+              message: `Test email sent to ${mailbox.email} — check your inbox (and spam folder, just in case).`,
+            },
+          });
+        } catch (err) {
+          return ok({
+            test: {
+              ok: false,
+              message: `Connection works, but sending failed: ${err instanceof Error ? err.message : String(err)}`,
+            },
+          });
+        }
       }
       case "pause":
         await db.mailbox.update({ where: { id: mailbox.id }, data: { status: "PAUSED" } });

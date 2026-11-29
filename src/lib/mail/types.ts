@@ -25,6 +25,8 @@ export type SendRequest = {
   to: string;
   subject: string;
   text: string;
+  /** Optional HTML part — sent as multipart/alternative alongside text. */
+  html?: string;
   /** Our generated Message-ID for the outbound email (used for thread matching). */
   messageId: string;
   /** Threading when replying/following up. */

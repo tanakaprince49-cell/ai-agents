@@ -7,28 +7,57 @@ export function generateMessageId(namespace: string, domain?: string): string {
   return `<lp-${namespace}-${id}@${domain || "gdeck.org"}>`;
 }
 
+/** RFC-2047 encoded-word for non-ASCII header values (e.g. emoji in
+ *  subjects) — without this, mail clients render mojibake like "ðŸ"¥". */
+function encodeHeader(value: string): string {
+  // eslint-disable-next-line no-control-regex
+  return /[^\x20-\x7E]/.test(value)
+    ? `=?UTF-8?B?${Buffer.from(value, "utf8").toString("base64")}?=`
+    : value;
+}
+
 export function buildMime(opts: {
   from: string;
   to: string;
   subject: string;
   text: string;
+  html?: string;
   messageId: string;
   inReplyTo?: string;
   references?: string;
 }): string {
+  const boundary = `----gdeck-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   const headers = [
-    `From: ${opts.from}`,
+    `From: ${encodeHeader(opts.from)}`,
     `To: ${opts.to}`,
-    `Subject: ${opts.subject}`,
+    `Subject: ${encodeHeader(opts.subject)}`,
     `Date: ${new Date().toUTCString().replace("GMT", "+0000")}`,
     `Message-ID: ${opts.messageId}`,
     opts.inReplyTo ? `In-Reply-To: ${opts.inReplyTo}` : null,
     opts.references ? `References: ${opts.references}` : null,
     "MIME-Version: 1.0",
-    'Content-Type: text/plain; charset="UTF-8"',
-    "Content-Transfer-Encoding: 8bit",
     `X-Mailer: gdeck`,
   ].filter(Boolean);
+
+  if (opts.html) {
+    headers.push(`Content-Type: multipart/alternative; boundary="${boundary}"`);
+    const body = [
+      `--${boundary}`,
+      'Content-Type: text/plain; charset="UTF-8"',
+      "Content-Transfer-Encoding: 8bit",
+      "",
+      opts.text,
+      `--${boundary}`,
+      'Content-Type: text/html; charset="UTF-8"',
+      "Content-Transfer-Encoding: 8bit",
+      "",
+      opts.html,
+      `--${boundary}--`,
+    ].join("\r\n");
+    return `${headers.join("\r\n")}\r\n\r\n${body}`;
+  }
+
+  headers.push('Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: 8bit");
   return `${headers.join("\r\n")}\r\n\r\n${opts.text}`;
 }
 

@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { transportForMailbox, withMailboxConfig } from "@/lib/mail";
 import { generateMessageId } from "@/lib/mail/mime";
+import { alertEmailHtml, alertEmailSubject, alertEmailText } from "@/lib/mail/templates";
 import { getWorkspaceSettings, parseJsonField, type AlertChannels } from "@/lib/workspace";
 
 export type ChannelResult = { channel: string; ok: boolean; detail: string };
@@ -129,24 +130,9 @@ async function sendWebhook(url: string, channel: string, body: unknown): Promise
 }
 
 async function sendEmailAlert(to: string, p: AlertPayload, workspaceId: string): Promise<ChannelResult> {
-  const subject = `🔥 Hot lead: ${p.lead.company} wants to hear from you (respond in ${p.urgencyMinutes} min)`;
-  const text = [
-    `POSITIVE REPLY RECEIVED`,
-    ``,
-    `Lead: ${p.lead.name} — ${p.lead.company} (${p.lead.email})`,
-    `Fit score: ${p.lead.fitScore}/100`,
-    `Buying trigger: ${p.lead.buyingSignal ?? "n/a"}`,
-    ``,
-    `Summary: ${p.summary}`,
-    ``,
-    `Suggested reply:`,
-    p.suggestedReply ?? "—",
-    ``,
-    `Full thread: ${p.dashboardUrl}`,
-    ``,
-    `Thread transcript:`,
-    ...p.thread.map((t) => `[${t.direction}] ${t.at}\n${t.body}\n`),
-  ].join("\n");
+  const subject = alertEmailSubject(p);
+  const text = alertEmailText(p);
+  const html = alertEmailHtml(p);
 
   const smtpHost = env.alerts.smtpHost || env.smtp.host;
   if (!smtpHost) {
@@ -169,6 +155,7 @@ async function sendEmailAlert(to: string, p: AlertPayload, workspaceId: string):
             to,
             subject,
             text,
+            html,
             messageId: generateMessageId("alert", mailbox.email.split("@")[1] ?? undefined),
             config: undefined,
           },
@@ -192,7 +179,7 @@ async function sendEmailAlert(to: string, p: AlertPayload, workspaceId: string):
           : undefined,
     });
     try {
-      await transporter.sendMail({ from: env.alerts.smtpFrom, to, subject, text });
+      await transporter.sendMail({ from: env.alerts.smtpFrom, to, subject, text, html });
     } finally {
       transporter.close();
     }
