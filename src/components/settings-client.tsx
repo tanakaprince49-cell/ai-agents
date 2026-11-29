@@ -772,3 +772,59 @@ export function PlanCard({
     </div>
   );
 }
+
+export function TestOutreachCard() {
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+
+  const send = async () => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const res = await fetch("/api/outreach/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json.error ?? "Send failed");
+      setNote(
+        `✓ Sent from ${json.from} to ${json.sentTo}. Now reply from that inbox — gdeck will detect it within a few minutes and fire a real alert.`,
+      );
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="card p-6">
+      <h3 className="text-base font-extrabold tracking-tight text-slate-900">Test the full loop</h3>
+      <p className="mt-1 text-xs leading-relaxed text-slate-500">
+        Send a real outreach email to any address you control (like a second Gmail), reply from
+        there, and watch gdeck detect the reply, classify it with Max Ai, and fire a real alert —
+        the exact prospect journey, end to end. Replies from the sending mailbox itself are
+        ignored on purpose, so use a different address.
+      </p>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <input
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="your-second-email@gmail.com"
+          className="input min-w-[220px] flex-1 text-sm"
+        />
+        <button className="btn-secondary text-xs" onClick={send} disabled={busy || !email.trim()}>
+          {busy ? "Sending…" : "Send Test Outreach"}
+        </button>
+      </div>
+      {note ? (
+        <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700">
+          {note}
+        </p>
+      ) : null}
+    </div>
+  );
+}

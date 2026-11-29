@@ -4,7 +4,7 @@ import { getSettingsPageData } from "@/lib/queries";
 import { ensureDefaultWorkspace } from "@/lib/workspace";
 import { env } from "@/lib/env";
 import { googleAuthConfigured } from "@/lib/session";
-import { AlertChannelsForm, DangerZone, MailboxManager, PlanCard, ProfileCard, SchedulingCard } from "@/components/settings-client";
+import { AlertChannelsForm, DangerZone, MailboxManager, PlanCard, ProfileCard, SchedulingCard, TestOutreachCard } from "@/components/settings-client";
 
 export const dynamic = "force-dynamic";
 
@@ -75,6 +75,7 @@ export default async function SettingsPage({
         <div className="space-y-5">
           <AlertChannelsForm channels={data.settings.alertChannels} />
           <SchedulingCard schedulingLink={data.settings.schedulingLink} />
+          <TestOutreachCard />
           <PlanCard
             planTier={data.workspace.planTier}
             quota={data.workspace.monthlyLeadQuota}
