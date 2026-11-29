@@ -106,7 +106,7 @@ export async function getDashboardStats(workspaceId: string): Promise<DashboardS
     workspace: {
       name: workspace.name,
       planTier: workspace.planTier,
-      monthlyLeadQuota: workspace.monthlyLeadQuota,
+      monthlyLeadQuota: Math.max(workspace.monthlyLeadQuota, env.freeMonthlyQuota),
       leadsUsedThisMonth: workspace.leadsUsedThisMonth,
     },
     agents: (() => {

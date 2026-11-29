@@ -114,3 +114,34 @@ export function enforceWordLimit(body: string, maxWords = 125): string {
   }
   return (kept.length > 0 ? kept.join(" ") : sentences[0].trim()).trim();
 }
+
+/** Convert a plain-text outreach body to clean HTML: every paragraph gets
+ *  real spacing, single line breaks become <br>, and the final line — the
+ *  sender's sign-off name — is bolded. */
+export function emailBodyToHtml(text: string): string {
+  const esc = (t: string) =>
+    t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const lines = text.split(/\r?\n/);
+  let lastIdx = lines.length - 1;
+  while (lastIdx >= 0 && !lines[lastIdx].trim()) lastIdx--;
+  const paras: string[] = [];
+  let cur: string[] = [];
+  const flush = () => {
+    if (cur.length > 0) {
+      paras.push(cur.join("<br>"));
+      cur = [];
+    }
+  };
+  lines.forEach((line, i) => {
+    if (!line.trim()) {
+      flush();
+      return;
+    }
+    const content = esc(line.trim());
+    cur.push(i === lastIdx ? `<strong>${content}</strong>` : content);
+  });
+  flush();
+  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:#1f2937">${paras
+    .map((p) => `<p style="margin:0 0 14px 0">${p}</p>`)
+    .join("")}</div>`;
+}

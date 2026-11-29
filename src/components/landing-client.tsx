@@ -66,12 +66,12 @@ export function LandingClient({ modelName }: { modelName: string }) {
   const currentTab = WORKFLOW_TABS.find((t) => t.id === activeTab) ?? WORKFLOW_TABS[0];
 
   return (
-    <div className="relative min-h-screen">
+    <div className="relative min-h-screen overflow-x-hidden">
       <LiquidOrbBackdrop />
 
       {/* Top Bar Contract: 3 zones separated by gap-8 */}
       <header className="glass-surface sticky top-0 z-30 border-x-0 border-t-0 border-b border-blue-100/80">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-8 px-6 py-3.5">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
             <img
               src="/images/gdeck-logo.png"
@@ -119,7 +119,7 @@ export function LandingClient({ modelName }: { modelName: string }) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-6 pb-20 pt-10 lg:pt-14">
+      <main className="mx-auto max-w-6xl px-4 pb-20 pt-8 sm:px-6 sm:pt-10 lg:pt-14">
         {/* Hero Section */}
         <section className="grid items-stretch gap-8 lg:grid-cols-12">
           <motion.div
@@ -133,7 +133,7 @@ export function LandingClient({ modelName }: { modelName: string }) {
             </p>
             <h1
               className="max-w-2xl font-display font-bold leading-[1.08] tracking-tight text-slate-900"
-              style={{ fontSize: "clamp(2.25rem, 4.1vw, 3.6rem)", textWrap: "balance" }}
+              style={{ fontSize: "clamp(1.85rem, 8vw, 3.6rem)", textWrap: "balance" }}
             >
               Turn live buying signals into{" "}
               <span className="bg-gradient-to-r from-blue-600 to-sky-600 bg-clip-text text-transparent">
@@ -146,12 +146,12 @@ export function LandingClient({ modelName }: { modelName: string }) {
               click, and alerts you within seconds when a buyer replies.
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-4">
-              <Link href="/onboarding" className="btn-primary px-6 py-3 text-sm">
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
+              <Link href="/onboarding" className="btn-primary justify-center px-6 py-3 text-sm sm:justify-start">
                 Launch Your First Campaign
                 <ArrowRight className="h-4 w-4" />
               </Link>
-              <Link href="/dashboard" className="btn-secondary px-5 py-3 text-sm">
+              <Link href="/dashboard" className="btn-secondary justify-center px-5 py-3 text-sm sm:justify-start">
                 Inspect Workspace
               </Link>
             </div>

@@ -1,5 +1,6 @@
 import { MessageStatus, PlanTier } from "@/lib/enums";
 import { db } from "@/lib/db";
+import { env } from "@/lib/env";
 import { SESSION_COOKIE, verifySessionValue } from "@/lib/session";
 
 export type AlertChannels = {
@@ -112,7 +113,7 @@ export async function ensureWorkspaceForEmail(email: string, name?: string | nul
         slug,
         ownerUserId: user.id,
         planTier: PlanTier.FREE_TRIAL,
-        monthlyLeadQuota: 50,
+        monthlyLeadQuota: env.freeMonthlyQuota,
         settings: JSON.stringify({}),
       },
     });
@@ -180,7 +181,9 @@ export async function checkAndRollQuotaPeriod(workspaceId: string) {
 }
 
 export function remainingLeadQuota(ws: { monthlyLeadQuota: number; leadsUsedThisMonth: number }): number {
-  return Math.max(0, ws.monthlyLeadQuota - ws.leadsUsedThisMonth);
+  // No paywall while gdeck is free: every workspace gets at least the free
+  // monthly quota, even rows created when the default was lower.
+  return Math.max(0, Math.max(ws.monthlyLeadQuota, env.freeMonthlyQuota) - ws.leadsUsedThisMonth);
 }
 
 /** Cancel any pending outbound messages for a lead (opt-out / bounce). */

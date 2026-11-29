@@ -58,7 +58,7 @@ export async function runDiscovery(
       verified: 0,
       drafted: 0,
       quotaRemaining: 0,
-      notes: [`Monthly lead quota reached (${ws.leadsUsedThisMonth}/${ws.monthlyLeadQuota}). Upgrade to STARTER_29 for more.`],
+      notes: [`Monthly lead quota reached (${ws.leadsUsedThisMonth}/${ws.monthlyLeadQuota}). The quota resets automatically at the start of each month.`],
     };
   }
 

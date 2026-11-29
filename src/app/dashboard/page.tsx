@@ -177,7 +177,7 @@ export default async function DashboardPage() {
                   value={stats.workspace.leadsUsedThisMonth}
                   max={stats.workspace.monthlyLeadQuota}
                   tone={quotaTone}
-                  label={`Monthly prospect quota (${stats.workspace.planTier.replace("_", " ")})`}
+                  label={`Monthly prospect quota (${stats.workspace.planTier === "FREE_TRIAL" ? "Free plan" : stats.workspace.planTier.replace(/_/g, " ")})`}
                 />
               </div>
             </div>

@@ -10,6 +10,7 @@ import {
   registerSend,
 } from "@/lib/pipeline/safety";
 import { cancelPendingMessagesForLead } from "@/lib/workspace";
+import { emailBodyToHtml } from "@/lib/utils";
 
 const DRAFT_BATCH = 5; // emails drafted per Gemini call (free-tier batching)
 
@@ -269,6 +270,7 @@ export async function processSendQueue(
               to: lead.email,
               subject: message.subject ?? "(no subject)",
               text: message.body,
+              html: emailBodyToHtml(message.body),
               messageId: ourMessageId,
               config: undefined,
             },

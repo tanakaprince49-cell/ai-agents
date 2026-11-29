@@ -50,6 +50,7 @@ export class SmtpTransport implements MailTransport {
         to: req.to,
         subject: req.subject,
         text: req.text,
+        html: req.html,
         messageId: req.messageId,
         inReplyTo: req.inReplyTo,
         references: req.references,

@@ -176,7 +176,7 @@ export async function draftEmails(input: {
 }): Promise<DraftOutput[]> {
   if (input.leads.length === 0) return [];
   const provider = getAiProvider();
-  const shape = `{"results":[{"id":"<lead id>","subject":"<5-8 words>","body":"<plain text email, STRICTLY under 120 words>"}]}`;
+  const shape = `{"results":[{"id":"<lead id>","subject":"<interesting 4-8 word headline>","body":"<plain text email, STRICTLY under 120 words>"}]}`;
 
   const prompt = `Draft a short personalized cold email for EACH lead below.
 
@@ -199,13 +199,15 @@ ${JSON.stringify(
 
 STRICT RULES for every email:
 1. UNDER 110 WORDS. Short means short.
-2. GREETING: open with the lead's REAL first name exactly as it appears in the data — "Hi <first name>" on its own line. If the lead has no name use "Hi there". NEVER invent a name. NEVER use placeholders like [Name].
-3. HOOK (first sentence): name their company and reference their exact buying signal — what you saw and why it caught your eye. Be specific and concrete. Never "I hope this finds you well" or any generic opener.
-4. BODY: 2-3 short sentences tying that exact signal to our offer. Real details from the lead data only. No feature dumps. No vague claims.
-5. CTA: ONE low-friction question e.g. "Worth a quick 5-minute chat this week?"
-6. SIGN-OFF: the last line is the sender's name exactly as given in SENDER.
-7. ABSOLUTE STYLE RULE: NEVER use a comma anywhere. NEVER use a dash of any kind (no hyphen no en dash no em dash). Write short clean sentences separated by full stops only. This rule is absolute and applies to the subject line too.
-8. NEVER add an unsubscribe line, opt-out note, or P.S. of any kind. The sign-off is the end of the email.${jsonShapeHint(shape)}`;
+2. SUBJECT: an interesting headline that makes them want to open — reference their specific situation or signal, spark curiosity, never clickbait and never generic. BAD: "Quick question" or "Hello". GOOD: "Your cofounder post caught my eye" or "Saw the new San Francisco role".
+3. GREETING: open with the lead's REAL first name exactly as it appears in the data — "Hi <first name>" on its own line. If the lead has no name use "Hi there". NEVER invent a name. NEVER use placeholders like [Name].
+4. HOOK (first sentence): name their company and reference their exact buying signal — what you saw and why it caught your eye. Be specific and concrete. Never "I hope this finds you well" or any generic opener.
+5. BODY: 2-3 short sentences tying that exact signal to our offer. Real details from the lead data only. No feature dumps. No vague claims.
+6. CTA: ONE low-friction question e.g. "Worth a quick 5-minute chat this week?"
+7. SIGN-OFF: the last line is the sender's name exactly as given in SENDER.
+8. SPACING: put a BLANK LINE between every block — greeting then blank line then hook then blank line then body then blank line then CTA then blank line then sign-off. The email must read airy never cramped.
+9. ABSOLUTE STYLE RULE: NEVER use a comma anywhere. NEVER use a dash of any kind (no hyphen no en dash no em dash). Write short clean sentences separated by full stops only. This rule is absolute and applies to the subject line too.
+10. NEVER add an unsubscribe line, opt-out note, or P.S. of any kind. The sign-off is the end of the email.${jsonShapeHint(shape)}`;
 
   const res = await provider.generateJSON<{ results: DraftOutput[] }>({
     task: "draft_emails",

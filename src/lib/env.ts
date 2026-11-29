@@ -18,6 +18,7 @@ export const env = {
   appUrl: str("APP_URL", "https://gdeck.org"),
 
   // AI engine (Gemini — production only)
+  freeMonthlyQuota: num("FREE_MONTHLY_QUOTA", 1000),
   groqApiKey: str("GROQ_API_KEY"),
   groqModel: str("GROQ_MODEL", "openai/gpt-oss-120b"),
   geminiApiKey: str("GEMINI_API_KEY"),

@@ -4,7 +4,7 @@ import { getSettingsPageData } from "@/lib/queries";
 import { ensureDefaultWorkspace } from "@/lib/workspace";
 import { env } from "@/lib/env";
 import { googleAuthConfigured } from "@/lib/session";
-import { AlertChannelsForm, CompetitorsCard, DangerZone, MailboxManager, PlanCard, ProfileCard, SchedulingCard, SendingModeCard, TestOutreachCard } from "@/components/settings-client";
+import { AlertChannelsForm, CompetitorsCard, DangerZone, MailboxManager, ProfileCard, SchedulingCard, SendingModeCard, TestOutreachCard } from "@/components/settings-client";
 
 export const dynamic = "force-dynamic";
 
@@ -53,12 +53,6 @@ export default async function SettingsPage({
           <SchedulingCard schedulingLink={data.settings.schedulingLink} />
           <CompetitorsCard competitors={data.settings.competitors} />
           <TestOutreachCard />
-          <PlanCard
-            planTier={data.workspace.planTier}
-            quota={data.workspace.monthlyLeadQuota}
-            used={data.workspace.leadsUsedThisMonth}
-            stripeConfigured={data.envFlags.stripeConfigured}
-          />
         </div>
       </div>
 
