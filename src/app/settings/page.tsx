@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import AppShell from "@/components/app-shell";
 import { Badge, PageHeader } from "@/components/ui";
 import { getSettingsPageData } from "@/lib/queries";
@@ -5,6 +6,11 @@ import { ensureDefaultWorkspace } from "@/lib/workspace";
 import { env } from "@/lib/env";
 import { googleAuthConfigured } from "@/lib/session";
 import { AlertChannelsForm, CompetitorsCard, DangerZone, MailboxManager, ProfileCard, SchedulingCard, SendingModeCard, TestOutreachCard } from "@/components/settings-client";
+
+export const metadata: Metadata = {
+  title: "Settings",
+  robots: { index: false, follow: false },
+};
 
 export const dynamic = "force-dynamic";
 

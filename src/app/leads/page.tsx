@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import AppShell from "@/components/app-shell";
@@ -7,6 +8,11 @@ import { ensureDefaultWorkspace } from "@/lib/workspace";
 import { db } from "@/lib/db";
 import { leadSearchProviderName } from "@/lib/leads/provider";
 import { LeadsClient } from "@/components/leads-client";
+
+export const metadata: Metadata = {
+  title: "Prospect Queue",
+  robots: { index: false, follow: false },
+};
 
 export const dynamic = "force-dynamic";
 

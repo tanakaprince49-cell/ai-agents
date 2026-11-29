@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Bell, Bot, Mail, Radar, Send, ShieldCheck, Users } from "lucide-react";
 import AppShell from "@/components/app-shell";
@@ -9,6 +10,11 @@ import { env } from "@/lib/env";
 import { leadSearchProviderName } from "@/lib/leads/provider";
 import { timeAgo } from "@/lib/utils";
 import { ProcessQueueButton } from "@/components/queue-actions";
+
+export const metadata: Metadata = {
+  title: "Command Center",
+  robots: { index: false, follow: false },
+};
 
 export const dynamic = "force-dynamic";
 

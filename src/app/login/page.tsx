@@ -1,5 +1,11 @@
+import type { Metadata } from "next";
 import { googleAuthConfigured } from "@/lib/session";
 import { LoginForm } from "@/components/login-form";
+
+export const metadata: Metadata = {
+  title: "Sign in",
+  robots: { index: false, follow: false },
+};
 
 export const dynamic = "force-dynamic";
 

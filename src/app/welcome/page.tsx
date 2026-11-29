@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ensureDefaultWorkspace, getWorkspaceSettings } from "@/lib/workspace";
 import { WelcomeWizard } from "@/components/welcome-wizard";
+
+export const metadata: Metadata = {
+  title: "Welcome",
+  robots: { index: false, follow: false },
+};
 
 export const dynamic = "force-dynamic";
 
