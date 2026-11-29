@@ -776,7 +776,30 @@ export function PlanCard({
 export function TestOutreachCard() {
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+
+  const checkReplies = async () => {
+    setChecking(true);
+    setNote(null);
+    try {
+      const res = await fetch("/api/replies/poll", { method: "POST" });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json.error ?? "Check failed");
+      const r = (json.result ?? {}) as { repliesFound?: number; matched?: number };
+      if ((r.matched ?? 0) > 0) {
+        setNote("✓ Reply detected! Open Interested Buyers to see the alert.");
+      } else if ((r.repliesFound ?? 0) > 0) {
+        setNote("Inbox checked — new mail found, but it did not match an outreach thread. Reply to the test outreach email first, then check again.");
+      } else {
+        setNote("Inbox checked — nothing new yet. Reply to the test outreach email, then press this again.");
+      }
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : String(err));
+    } finally {
+      setChecking(false);
+    }
+  };
 
   const send = async () => {
     setBusy(true);
@@ -816,8 +839,11 @@ export function TestOutreachCard() {
           placeholder="your-second-email@gmail.com"
           className="input min-w-[220px] flex-1 text-sm"
         />
-        <button className="btn-secondary text-xs" onClick={send} disabled={busy || !email.trim()}>
+        <button className="btn-secondary text-xs" onClick={send} disabled={busy || checking || !email.trim()}>
           {busy ? "Sending…" : "Send Test Outreach"}
+        </button>
+        <button className="btn-secondary text-xs" onClick={checkReplies} disabled={busy || checking}>
+          {checking ? "Checking…" : "Check for replies now"}
         </button>
       </div>
       {note ? (
