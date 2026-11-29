@@ -93,34 +93,41 @@ export class GmailTransport implements MailTransport {
     const list = (await listRes.json()) as { messages?: { id: string }[] };
     if (!list.messages?.length) return [];
 
-    const replies: InboundReply[] = [];
-    for (const item of list.messages) {
-      const res = await fetch(`${GMAIL_BASE}/messages/${item.id}?format=full`, {
-        headers: { Authorization: `Bearer ${token}` },
-        signal: AbortSignal.timeout(20_000),
-      });
-      if (!res.ok) continue;
-      const msg = (await res.json()) as GmailMessage;
-      const headers = Object.fromEntries(
-        (msg.payload?.headers ?? []).map((h) => [h.name.toLowerCase(), h.value]),
-      );
-      const fromRaw = headers["from"] ?? "";
-      const { email: fromEmail, name: fromName } = parseEmailAddress(fromRaw);
-      if (fromEmail === mailbox.email.toLowerCase()) continue;
+    // Fetch all candidate messages in parallel — sequential fetching made
+    // manual "check now" runs take 30s+ on busy inboxes.
+    const fetched = await Promise.all(
+      list.messages.map(async (item): Promise<InboundReply | null> => {
+        try {
+          const res = await fetch(`${GMAIL_BASE}/messages/${item.id}?format=full`, {
+            headers: { Authorization: `Bearer ${token}` },
+            signal: AbortSignal.timeout(20_000),
+          });
+          if (!res.ok) return null;
+          const msg = (await res.json()) as GmailMessage;
+          const headers = Object.fromEntries(
+            (msg.payload?.headers ?? []).map((h) => [h.name.toLowerCase(), h.value]),
+          );
+          const fromRaw = headers["from"] ?? "";
+          const { email: fromEmail, name: fromName } = parseEmailAddress(fromRaw);
+          if (fromEmail === mailbox.email.toLowerCase()) return null;
 
-      const text = extractText(msg.payload);
-      replies.push({
-        gmailMessageId: item.id,
-        fromEmail,
-        fromName,
-        subject: headers["subject"] ?? "(no subject)",
-        text: text.slice(0, 6000),
-        inReplyTo: headers["in-reply-to"] ?? undefined,
-        threadId: msg.threadId,
-        receivedAt: headers["date"] ? new Date(headers["date"]) : new Date(),
-      });
-    }
-    return replies;
+          const text = extractText(msg.payload);
+          return {
+            gmailMessageId: item.id,
+            fromEmail,
+            fromName,
+            subject: headers["subject"] ?? "(no subject)",
+            text: text.slice(0, 6000),
+            inReplyTo: headers["in-reply-to"] ?? undefined,
+            threadId: msg.threadId,
+            receivedAt: headers["date"] ? new Date(headers["date"]) : new Date(),
+          };
+        } catch {
+          return null;
+        }
+      }),
+    );
+    return fetched.filter((r): r is InboundReply => r !== null);
   }
 
   async verify(config?: unknown): Promise<{ ok: boolean; message: string }> {
