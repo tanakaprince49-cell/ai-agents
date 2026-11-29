@@ -1,14 +1,6 @@
 import { IntentCategory, MessageDirection, MessageStatus } from "@/lib/enums";
 import { classifyReply } from "@/lib/ai";
 import { dispatchLeadAlert } from "@/lib/alerts/dispatcher";
-import { createMeetSpace } from "@/lib/meet";
-import {
-  createGmailDraft,
-  ensureGmailLabel,
-  labelGmailMessage,
-  resolveGmailConfig,
-} from "@/lib/mail/gmail-transport";
-import { decryptMailboxConfig } from "@/lib/mail";
 import { getWorkspaceSettings } from "@/lib/workspace";
 import { db } from "@/lib/db";
 import type { InboundReply } from "@/lib/mail/types";
@@ -121,53 +113,16 @@ export async function ingestInboundReply(
     schedulingLink,
   });
 
-  // Positive intent: guarantee a way to book — the owner's scheduling link,
-  // or a freshly created Google Meet space when none is set.
+  // Positive intent: the owner's scheduling link (Calendly etc.) becomes the
+  // booking path in the suggested reply and the alert email. No extra Google
+  // scopes needed — it is just a link.
   let meetingLink: string | null = null;
-  if (classification.intentCategory === IntentCategory.POSITIVE_INTEREST) {
-    if (schedulingLink) {
-      meetingLink = schedulingLink;
-    } else if (mailbox.provider === "GMAIL_API") {
-      meetingLink = await createMeetSpace(resolveGmailConfig(decryptMailboxConfig(mailbox.config)));
-    }
-    if (meetingLink && !classification.suggestedReply.includes(meetingLink)) {
+  if (classification.intentCategory === IntentCategory.POSITIVE_INTEREST && schedulingLink) {
+    meetingLink = schedulingLink;
+    if (!classification.suggestedReply.includes(meetingLink)) {
       classification.suggestedReply = `${
         classification.suggestedReply
       }\n\nYou can grab a time with me here: ${meetingLink}`.trim();
-    }
-  }
-
-  // Gmail integration niceties (best-effort — never block ingestion):
-  // label the processed reply so the owner can filter gdeck activity in
-  // Gmail, and for hot leads stage the suggested reply as a Gmail DRAFT in
-  // the original thread, ready to review and send.
-  if (mailbox.provider === "GMAIL_API") {
-    try {
-      const gmailCfg = resolveGmailConfig(decryptMailboxConfig(mailbox.config));
-      const cfgParsed = JSON.parse(mailbox.config ?? "{}") as Record<string, unknown>;
-      let labelId = typeof cfgParsed.gdeckLabelId === "string" ? cfgParsed.gdeckLabelId : null;
-      if (!labelId) {
-        labelId = await ensureGmailLabel(gmailCfg, "gdeck");
-        if (labelId) {
-          await db.mailbox.update({
-            where: { id: mailbox.id },
-            data: { config: JSON.stringify({ ...cfgParsed, gdeckLabelId: labelId }) },
-          });
-        }
-      }
-      if (labelId && inbound.gmailMessageId) {
-        await labelGmailMessage(gmailCfg, inbound.gmailMessageId, labelId);
-      }
-      if (classification.intentCategory === IntentCategory.POSITIVE_INTEREST && lead.email) {
-        await createGmailDraft(gmailCfg, {
-          to: lead.email,
-          subject: `Re: ${matched.subject ?? inbound.subject}`,
-          text: classification.suggestedReply,
-          threadId: inbound.threadId,
-        });
-      }
-    } catch (err) {
-      console.warn("[replies] gmail draft/label skipped:", err instanceof Error ? err.message : err);
     }
   }
 

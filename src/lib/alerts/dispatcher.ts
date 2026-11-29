@@ -262,7 +262,7 @@ export async function dispatchTestAlert(workspaceId: string): Promise<ChannelRes
     intent: "POSITIVE_INTEREST",
     summary: "This is a TEST alert from gdeck. If you can read this, the channel works!",
     suggestedReply: "Test suggested reply — in a real alert this is AI-drafted for you to copy/send.",
-    meetingLink: "https://meet.google.com/abc-defg-hij",
+    meetingLink: "https://calendly.com/your-name/15min",
     urgencyMinutes: 15,
     thread: [
       { direction: "OUTBOUND", body: "(sample outreach email)", at: new Date().toISOString() },

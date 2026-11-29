@@ -33,8 +33,7 @@ export type WorkspaceSettings = {
   };
   profile?: UserProfile;
   /** Owner's scheduling link (Calendly etc.) — included by the AI when a
-   *  prospect shows buying intent. When unset, a Google Meet link is created
-   *  on demand instead. */
+   *  prospect shows buying intent. No extra Google scopes needed. */
   schedulingLink?: string;
   /** Last successful onboarding analysis, keyed by a hash of its inputs.
    *  Retries/double-clicks with identical inputs are served from here

@@ -653,7 +653,7 @@ export function SchedulingCard({ schedulingLink }: { schedulingLink?: string }) 
       });
       const json = await res.json();
       if (!res.ok || !json.ok) throw new Error(json.error ?? "Failed");
-      setNote(link.trim() ? "Scheduling link saved." : "Cleared — Google Meet links will be created automatically.");
+      setNote(link.trim() ? "Scheduling link saved." : "Scheduling link cleared.");
       router.refresh();
     } catch (err) {
       setNote(err instanceof Error ? err.message : String(err));
@@ -666,9 +666,8 @@ export function SchedulingCard({ schedulingLink }: { schedulingLink?: string }) 
     <div className="card p-6">
       <h2 className="mb-1 font-display text-base font-semibold text-slate-900">Scheduling Link</h2>
       <p className="mb-4 text-xs leading-relaxed text-slate-500">
-        When a prospect replies with interest, the AI offers this link so they can book you
-        instantly. Leave it empty and gdeck will create a Google Meet link automatically when
-        one is needed.
+        When a prospect replies with interest, the AI includes this link in its suggested reply
+        and in your alert email, so hot leads can book you instantly.
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <input
