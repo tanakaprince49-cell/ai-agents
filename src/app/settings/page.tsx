@@ -4,7 +4,7 @@ import { getSettingsPageData } from "@/lib/queries";
 import { ensureDefaultWorkspace } from "@/lib/workspace";
 import { env } from "@/lib/env";
 import { googleAuthConfigured } from "@/lib/session";
-import { AlertChannelsForm, DangerZone, MailboxManager, PlanCard, ProfileCard, SchedulingCard, TestOutreachCard } from "@/components/settings-client";
+import { AlertChannelsForm, DangerZone, MailboxManager, PlanCard, ProfileCard, SchedulingCard, SendingModeCard, TestOutreachCard } from "@/components/settings-client";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +45,7 @@ export default async function SettingsPage({
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
         <div className="space-y-5">
           <MailboxManager mailboxes={data.mailboxes} googleConfigured={googleAuthConfigured()} />
+          <SendingModeCard campaign={data.campaign} />
         </div>
 
         <div className="space-y-5">

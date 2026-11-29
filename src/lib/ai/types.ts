@@ -91,4 +91,4 @@ export const INTENT_CATEGORIES: IntentCategory[] = [
 ];
 
 export const OPT_OUT_LINE =
-  'P.S. If you\'d rather not hear from me again, just reply "unsubscribe" and I\'ll remove you immediately.';
+  'P.S. If you would rather not hear from me again just reply "unsubscribe" and I will remove you immediately.';

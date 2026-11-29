@@ -235,8 +235,14 @@ export async function getSettingsPageData(workspaceId: string) {
   ]);
 
   const settings: WorkspaceSettings = getWorkspaceSettings(workspace);
+  const campaign = await db.campaign.findFirst({
+    where: { workspaceId },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, businessName: true, approvalMode: true },
+  });
 
   return {
+    campaign,
     workspace: {
       id: workspace.id,
       name: workspace.name,

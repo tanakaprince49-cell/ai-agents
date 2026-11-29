@@ -83,6 +83,18 @@ export async function draftForLeads(
       created.push({ leadId: lead.id, messageId: message.id });
     }
   }
+
+  // Autopilot: fire the send queue immediately instead of waiting for the
+  // cron. Every safety gate (daily cap, business hours, randomized pacing,
+  // bounce guard) still applies — anything not sendable right now stays
+  // queued for the next send window.
+  if (created.length > 0 && campaign.approvalMode !== "APPROVAL") {
+    try {
+      await processSendQueue(workspaceId);
+    } catch (err) {
+      console.warn("[outreach] autopilot send kick skipped:", err instanceof Error ? err.message : err);
+    }
+  }
   return created;
 }
 

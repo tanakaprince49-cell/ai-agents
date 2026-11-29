@@ -191,12 +191,14 @@ ${JSON.stringify(
 )}
 
 STRICT RULES for every email:
-1. UNDER 120 WORDS. Short means short.
-2. HOOK (first 1-2 lines): reference the lead's specific buying signal — never "I hope this finds you well" or similar filler.
-3. BODY: connect that trigger to our offer in 1-2 concrete sentences. No feature dumps.
-4. CTA: ONE low-friction question, e.g. "Worth a quick 5-minute chat this week?"
-5. Plain text only. No placeholders like [Name] — use the lead's actual first name, or "Hi there" if unknown. Sign off with the sender's first name.
-6. Do NOT add an unsubscribe line — the system appends it automatically.${jsonShapeHint(shape)}`;
+1. UNDER 110 WORDS. Short means short.
+2. GREETING: open with the lead's REAL first name exactly as it appears in the data — "Hi <first name>" on its own line. If the lead has no name use "Hi there". NEVER invent a name. NEVER use placeholders like [Name].
+3. HOOK (first sentence): name their company and reference their exact buying signal — what you saw and why it caught your eye. Be specific and concrete. Never "I hope this finds you well" or any generic opener.
+4. BODY: 2-3 short sentences tying that exact signal to our offer. Real details from the lead data only. No feature dumps. No vague claims.
+5. CTA: ONE low-friction question e.g. "Worth a quick 5-minute chat this week?"
+6. SIGN-OFF: the last line is the sender's name exactly as given in SENDER.
+7. ABSOLUTE STYLE RULE: NEVER use a comma anywhere. NEVER use a dash of any kind (no hyphen no en dash no em dash). Write short clean sentences separated by full stops only. This rule is absolute and applies to the subject line too.
+8. Do NOT add an unsubscribe line — the system appends it automatically.${jsonShapeHint(shape)}`;
 
   const res = await provider.generateJSON<{ results: DraftOutput[] }>({
     task: "draft_emails",
@@ -220,10 +222,30 @@ STRICT RULES for every email:
     if (!/unsubscribe/i.test(body)) body += `\n\n${OPT_OUT_LINE}`;
     return {
       id: lead.id,
-      subject: (r?.subject ?? `Quick idea for ${lead.companyName}`).trim().slice(0, 120),
-      body,
+      subject: sanitizeStyle((r?.subject ?? `Quick idea for ${lead.companyName}`).trim().slice(0, 120)),
+      body: sanitizeStyle(body),
     };
   });
+}
+
+/**
+ * House style enforcer: no commas and no dashes anywhere — short sentences
+ * joined by full stops. The model is instructed first; this is the backstop
+ * so the rule holds even when the model slips.
+ */
+export function sanitizeStyle(text: string): string {
+  const t = text
+    .replace(/\r\n/g, "\n")
+    .replace(/\s*[—–]\s*/g, ". ") // em/en dashes
+    .replace(/\s+-\s+/g, ". ") // spaced hyphens
+    .replace(/,(?=\n|$)/gm, "") // trailing comma on a line (greetings)
+    .replace(/,(?=\s)/g, ". ") // mid-sentence commas become full stops
+    .replace(/\.\s*\.\s*/g, ". ") // ".."-style accidents
+    .replace(/ +\n/g, "\n")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+  // Capitalize the letter following each full stop we introduced
+  return t.replace(/(\.\s+)([a-z])/g, (_m, p1: string, p2: string) => p1 + p2.toUpperCase());
 }
 
 // ── Stage 4: Reply intent classification ─────────────────────────────────────

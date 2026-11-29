@@ -854,3 +854,92 @@ export function TestOutreachCard() {
     </div>
   );
 }
+
+export function SendingModeCard({
+  campaign,
+}: {
+  campaign: { id: string; businessName: string; approvalMode: string } | null;
+}) {
+  const router = useRouter();
+  const [mode, setMode] = useState(campaign?.approvalMode ?? "APPROVAL");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+
+  if (!campaign) return null;
+
+  const choose = async (m: "APPROVAL" | "AUTOPILOT") => {
+    setBusy(true);
+    setNote(null);
+    setMode(m);
+    try {
+      const res = await fetch(`/api/campaigns/${campaign.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ approvalMode: m }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json.error ?? "Failed to save");
+      setNote(
+        m === "AUTOPILOT"
+          ? "Full Auto on — gdeck drafts and sends by itself. Daily cap, business hours, and bounce protection still guard every send."
+          : "Review mode on — every draft waits in your queue until you approve it.",
+      );
+      router.refresh();
+    } catch (err) {
+      setMode(campaign.approvalMode);
+      setNote(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const options = [
+    {
+      value: "APPROVAL" as const,
+      title: "Review first",
+      desc: "Every AI draft waits in your queue. Nothing sends until you approve it.",
+    },
+    {
+      value: "AUTOPILOT" as const,
+      title: "Full Auto",
+      desc: "gdeck drafts and sends by itself. Max 4/day, business hours, and bounce protection still apply.",
+    },
+  ];
+
+  return (
+    <div className="card p-6">
+      <h3 className="text-base font-extrabold tracking-tight text-slate-900">Sending mode</h3>
+      <p className="mt-1 text-xs leading-relaxed text-slate-500">
+        How outreach leaves your mailbox for &ldquo;{campaign.businessName}&rdquo;.
+      </p>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        {options.map((opt) => {
+          const active = mode === opt.value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => choose(opt.value)}
+              disabled={busy}
+              className={`rounded-xl border px-4 py-3.5 text-left transition-all ${
+                active
+                  ? "border-blue-500 bg-blue-50/70 shadow-sm ring-1 ring-blue-500/30"
+                  : "border-slate-200 bg-white hover:border-blue-300 hover:bg-blue-50/40"
+              }`}
+            >
+              <p className={`text-sm font-bold ${active ? "text-blue-700" : "text-slate-800"}`}>
+                {opt.title}
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-500">{opt.desc}</p>
+            </button>
+          );
+        })}
+      </div>
+      {note ? (
+        <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700">
+          {note}
+        </p>
+      ) : null}
+    </div>
+  );
+}
