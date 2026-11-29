@@ -1,5 +1,4 @@
 import { db } from "@/lib/db";
-import { getAiUsageToday } from "@/lib/ai/rate-limiter";
 import { ensureDefaultWorkspace, getWorkspaceSettings } from "@/lib/workspace";
 import { env } from "@/lib/env";
 import { authGateEnabled } from "@/lib/session";
@@ -14,13 +13,9 @@ export default async function AppShell({
   children: React.ReactNode;
 }) {
   const ws = await ensureDefaultWorkspace();
-  const [openAlerts, usage] = await Promise.all([
-    db.leadReplyAlert.count({ where: { workspaceId: ws.id, acknowledgedAt: null } }),
-    getAiUsageToday(),
-  ]);
-  const providerLabel = env.geminiApiKey
-    ? "Live engine · Max AI"
-    : "Engine offline — add the AI engine key";
+  const openAlerts = await db.leadReplyAlert.count({
+    where: { workspaceId: ws.id, acknowledgedAt: null },
+  });
   const profile = getWorkspaceSettings(ws).profile ?? {};
 
   return (
@@ -29,11 +24,6 @@ export default async function AppShell({
       <SidebarNav
         active={active}
         openAlerts={openAlerts}
-        requestsToday={usage.requestsToday}
-        rpdLimit={usage.rpdLimit}
-        rpmLimit={usage.rpmLimit}
-        quotaResetAt={usage.quotaResetAt}
-        providerLabel={providerLabel}
         profileName={profile.name ?? ""}
         profileImage={profile.image ?? ""}
         showLogout={authGateEnabled()}

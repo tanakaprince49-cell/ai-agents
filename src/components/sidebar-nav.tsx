@@ -13,7 +13,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { EASE_LIQUID, AnimatedBar } from "@/components/motion-primitives";
+import { EASE_LIQUID } from "@/components/motion-primitives";
 
 type NavKey = "dashboard" | "leads" | "alerts" | "settings" | "onboarding";
 
@@ -46,28 +46,17 @@ function NavIcon({ itemKey, className = "h-4 w-4" }: { itemKey: NavKey; classNam
 export function SidebarNav({
   active,
   openAlerts,
-  requestsToday,
-  rpdLimit,
-  rpmLimit,
-  quotaResetAt,
-  providerLabel,
   profileName,
   profileImage,
   showLogout,
 }: {
   active: string;
   openAlerts: number;
-  requestsToday: number;
-  rpdLimit: number;
-  rpmLimit: number;
-  quotaResetAt?: string | null;
-  providerLabel: string;
   profileName?: string;
   profileImage?: string;
   showLogout: boolean;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const quotaPct = Math.min(100, rpdLimit > 0 ? (requestsToday / rpdLimit) * 100 : 0);
 
   const navContent = (
     <div className="flex h-full flex-col">
@@ -139,29 +128,6 @@ export function SidebarNav({
       </nav>
 
       <div className="mt-auto space-y-3 pt-4">
-        <div className="glass-tint rounded-xl p-3.5">
-          <div className="mb-1.5 flex items-center justify-between text-xs text-slate-600">
-            <span className="font-medium">Daily engine capacity</span>
-            <span className="font-mono text-[11px] font-semibold tabular-nums text-slate-800">
-              {Math.min(requestsToday, rpdLimit)}/{rpdLimit}
-            </span>
-          </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-blue-100">
-            <AnimatedBar
-              pct={quotaPct}
-              colorClass={quotaPct >= 100 ? "bg-rose-500" : quotaPct > 80 ? "bg-amber-500" : "bg-blue-600"}
-            />
-          </div>
-          <p className="mt-2 text-[11px] text-slate-500">
-            {providerLabel} · {rpmLimit}/min limit
-          </p>
-          {quotaResetAt ? (
-            <p className="mt-1.5 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-700">
-              Engine paused — resumes {quotaResetAt.slice(11, 16)} UTC
-            </p>
-          ) : null}
-        </div>
-
         {profileName || profileImage ? (
           <Link
             href="/settings"
