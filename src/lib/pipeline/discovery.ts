@@ -43,7 +43,7 @@ export async function runDiscovery(
 
   const notes: string[] = [];
   const provider = getLeadSearchProvider();
-  const queries = parseJsonField<string[]>(campaign.searchQueries, []).slice(0, 8);
+  const queries = parseJsonField<string[]>(campaign.searchQueries, []).slice(0, 3); // Serper budget: max 3 credits per scan
   const quotaRemaining = remainingLeadQuota(ws);
   const budget = Math.min(MAX_PER_RUN, quotaRemaining);
 

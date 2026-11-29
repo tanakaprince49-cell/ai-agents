@@ -20,7 +20,7 @@ export async function GET(req: Request) {
     for (const id of ids) {
       const r: Record<string, unknown> = { workspaceId: id };
       try {
-        const o = await runEmailOutreachAgent(id, { withDiscovery: false });
+        const o = await runEmailOutreachAgent(id, { withDiscovery: false, perRunMax: 3 });
         const summary = await runEveningSummary(id);
         r.outreach = { sent: o.sends?.sent ?? 0, replies: o.replies?.matched ?? 0 };
         r.summary = summary.summary;

@@ -135,7 +135,7 @@ export type SendSummary = {
 
 export async function processSendQueue(
   workspaceId: string,
-  opts: { messageId?: string } = {},
+  opts: { messageId?: string; perRunMax?: number } = {},
 ): Promise<SendSummary> {
   const ws = await db.workspace.findUniqueOrThrow({ where: { id: workspaceId } });
   const summary: SendSummary = {
@@ -193,6 +193,13 @@ export async function processSendQueue(
   for (const [mailboxId, messages] of byMailbox) {
     const mailbox = messages[0].mailbox!;
     const cfg = getSafetyConfig(ws, mailbox);
+    // Per-run pacing budget: the spacing gate (60–150 min between sends)
+    // would otherwise cap a 2-cron day at 2 sends. Each run may send up to
+    // perRunMax messages back-to-back with a short randomized pause; the
+    // next cron tick handles the rest. Daily cap, business hours, and the
+    // bounce guard still apply to EVERY send.
+    const perRunMax = Math.max(1, opts.perRunMax ?? 2);
+    let sentThisRun = 0;
 
     for (const message of messages) {
       const lead = message.lead;
@@ -223,12 +230,32 @@ export async function processSendQueue(
         continue;
       }
 
-      const gate = await checkCanSendNow(await db.mailbox.findUniqueOrThrow({ where: { id: mailboxId } }), ws);
+      if (sentThisRun >= perRunMax) {
+        summary.skipped++;
+        summary.skippedReasons["Per-run pacing — next run picks it up"] =
+          (summary.skippedReasons["Per-run pacing — next run picks it up"] ?? 0) + 1;
+        continue;
+      }
+
+      const gate = await checkCanSendNow(
+        await db.mailbox.findUniqueOrThrow({ where: { id: mailboxId } }),
+        ws,
+        // In-run sends skip the 60–150 min spacing gate (the run itself is
+        // the spaced slot); everything else is still enforced.
+        { ignoreSpacing: sentThisRun > 0 },
+      );
       if (!gate.ok) {
         summary.skipped++;
         summary.skippedReasons[gate.reason ?? "Safety gate"] =
           (summary.skippedReasons[gate.reason ?? "Safety gate"] ?? 0) + 1;
         continue;
+      }
+
+      // Short randomized pause between in-run sends so they don't fire
+      // in the same second — keeps the pattern human without stalling the day.
+      if (sentThisRun > 0) {
+        const { randInt, sleep } = await import("@/lib/utils");
+        await sleep(randInt(8, 20) * 1000);
       }
 
       summary.attempted++;
@@ -262,6 +289,7 @@ export async function processSendQueue(
         await db.lead.update({ where: { id: lead.id }, data: { status: "CONTACTED" } });
         await registerSend(mailboxId); // also schedules the next randomized send slot
         summary.sent++;
+        sentThisRun++;
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : String(err);
         await db.outreachMessage.update({

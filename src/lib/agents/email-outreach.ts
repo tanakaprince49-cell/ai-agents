@@ -12,7 +12,7 @@ import { recordAgentRun } from "@/lib/agents/run-log";
  */
 export async function runEmailOutreachAgent(
   workspaceId: string,
-  opts: { withDiscovery: boolean },
+  opts: { withDiscovery: boolean; perRunMax?: number },
 ) {
   const campaign = opts.withDiscovery
     ? await db.campaign.findFirst({
@@ -28,7 +28,7 @@ export async function runEmailOutreachAgent(
 
   const [discovery, sends, replies] = await Promise.allSettled([
     campaign ? runDiscovery(workspaceId, campaign.id) : Promise.resolve(null),
-    processSendQueue(workspaceId),
+    processSendQueue(workspaceId, { perRunMax: opts.perRunMax }),
     pollWorkspaceInbox(workspaceId),
   ]);
 

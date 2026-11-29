@@ -63,6 +63,7 @@ export type SendGateResult = { ok: boolean; reason?: string };
 export async function checkCanSendNow(
   mailbox: Mailbox,
   workspace: { id: string; settings: unknown },
+  opts: { ignoreSpacing?: boolean } = {},
 ): Promise<SendGateResult> {
   if (mailbox.status !== "ACTIVE") {
     return { ok: false, reason: "Mailbox is paused" };
@@ -72,7 +73,7 @@ export async function checkCanSendNow(
   // nextSendAt (60–150 min out), so emails trickle out at irregular,
   // human-looking times instead of machine bursts.
   const spacing = parseJsonField<{ nextSendAt?: string }>(mailbox.config, {});
-  if (spacing.nextSendAt) {
+  if (!opts.ignoreSpacing && spacing.nextSendAt) {
     const slot = new Date(spacing.nextSendAt);
     if (!Number.isNaN(slot.getTime()) && slot.getTime() > Date.now()) {
       return {

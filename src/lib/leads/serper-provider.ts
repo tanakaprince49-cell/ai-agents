@@ -37,7 +37,7 @@ export class SerperLeadSearchProvider implements LeadSearchProvider {
     }
 
     const candidates = new Map<string, LeadCandidate>();
-    const queries = req.queries.slice(0, 6);
+    const queries = req.queries.slice(0, 3); // hard credit budget: 3 searches per scan
 
     for (const query of queries) {
       let results: SerperOrganicResult[] = [];

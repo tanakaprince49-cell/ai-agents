@@ -26,7 +26,7 @@ export async function GET(req: Request) {
         // Sequential on purpose: agents share the workspace run log.
         const plan = await runMorningPlan(id);
         const competitors = await runCompetitorResearch(id);
-        const outreach = await runEmailOutreachAgent(id, { withDiscovery: true });
+        const outreach = await runEmailOutreachAgent(id, { withDiscovery: true, perRunMax: 2 });
         r.plan = plan.summary;
         r.competitorsTracked = competitors.tracked;
         r.outreach = {

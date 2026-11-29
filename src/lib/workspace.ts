@@ -50,6 +50,9 @@ export type WorkspaceSettings = {
   schedulingLink?: string;
   /** Competitor names the Competitor Research agent scans every morning. */
   competitors?: string[];
+  /** Round-robin cursor — the agent scans max 3 competitors per morning and
+   *  rotates through the list on later days to keep search credits flat. */
+  competitorScanCursor?: number;
   /** Rolling agent run log (newest last, capped) — powers the dashboard
    *  "Your AI Team" card. Stored here so no schema migration is needed. */
   agentRuns?: AgentRunEntry[];
