@@ -76,13 +76,40 @@ export class GeminiProvider implements AIProvider {
   private client: GoogleGenAI;
   private activeModel: string | null = null;
 
-  constructor(apiKey: string, private model: string) {
+  constructor(private apiKey: string, private model: string) {
     this.client = new GoogleGenAI({ apiKey });
   }
 
   private modelCandidates(): string[] {
     const pinned = this.activeModel ?? this.model;
     return [pinned, ...MODEL_FALLBACKS.filter((m) => m !== pinned)];
+  }
+
+  /** Ask the API key which flash-class models it can actually call right now
+   *  (stable tier first, lite last, newest first inside each tier). */
+  private async discoverFlashModels(): Promise<string[]> {
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=${this.apiKey}`,
+        { signal: AbortSignal.timeout(8_000) },
+      );
+      if (!res.ok) return [];
+      const data = (await res.json()) as {
+        models?: { name?: string; supportedGenerationMethods?: string[] }[];
+      };
+      const names = (data.models ?? [])
+        .filter(
+          (m) =>
+            typeof m.name === "string" &&
+            (m.supportedGenerationMethods ?? []).includes("generateContent") &&
+            /flash|hydrogen/i.test(m.name ?? ""),
+        )
+        .map((m) => (m.name as string).replace(/^models\//, ""));
+      const lite = (n: string) => (n.includes("lite") ? 1 : 0);
+      return names.sort((a, b) => lite(a) - lite(b) || b.localeCompare(a)).slice(0, 4);
+    } catch {
+      return [];
+    }
   }
 
   async generateJSON<T>(req: GenerateJSONRequest): Promise<GenerateJSONResult<T>> {
@@ -102,6 +129,7 @@ export class GeminiProvider implements AIProvider {
     let billableAttempts = 0;
     let rateLimitRetried = false;
     let transientRetried = false;
+    let discovered = false;
 
     for (;;) {
       // Hard time budget: walks/waits/retries must never exceed the
@@ -187,6 +215,19 @@ export class GeminiProvider implements AIProvider {
         if ((modelGone || isRateLimitError(err) || timedOut) && moreModels) {
           candidateIndex++;
           continue;
+        }
+
+        // Every known model retired? Ask the key itself what it can use —
+        // Google rotates model generations without warning (2.x -> 3.x).
+        // Discovery is cached per call and the budget guard keeps it bounded.
+        if (!moreModels && !discovered) {
+          discovered = true;
+          const live = await this.discoverFlashModels();
+          const fresh = live.filter((m) => !candidates.includes(m));
+          if (fresh.length > 0) {
+            candidates.push(...fresh);
+            continue;
+          }
         }
 
         // DAILY quota exhausted on the LAST available model: trip the circuit
