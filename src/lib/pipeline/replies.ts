@@ -1,6 +1,10 @@
 import { IntentCategory, MessageDirection, MessageStatus } from "@/lib/enums";
 import { classifyReply } from "@/lib/ai";
 import { dispatchLeadAlert } from "@/lib/alerts/dispatcher";
+import { createMeetSpace } from "@/lib/meet";
+import { resolveGmailConfig } from "@/lib/mail/gmail-transport";
+import { decryptMailboxConfig } from "@/lib/mail";
+import { getWorkspaceSettings } from "@/lib/workspace";
 import { db } from "@/lib/db";
 import type { InboundReply } from "@/lib/mail/types";
 import { cancelPendingMessagesForLead, parseJsonField } from "@/lib/workspace";
@@ -94,6 +98,13 @@ export async function ingestInboundReply(
   });
 
   // 3. Classify intent (Gemini structured JSON)
+  const workspace = await db.workspace.findUniqueOrThrow({
+    where: { id: workspaceId },
+    select: { settings: true },
+  });
+  const schedulingLink =
+    getWorkspaceSettings(workspace).schedulingLink?.trim() || null;
+
   const classification = await classifyReply({
     outboundSubject: matched.subject ?? "",
     outboundBody: matched.body,
@@ -102,7 +113,24 @@ export async function ingestInboundReply(
     replyText: inbound.text,
     hint: opts.hint,
     workspaceId,
+    schedulingLink,
   });
+
+  // Positive intent: guarantee a way to book — the owner's scheduling link,
+  // or a freshly created Google Meet space when none is set.
+  let meetingLink: string | null = null;
+  if (classification.intentCategory === IntentCategory.POSITIVE_INTEREST) {
+    if (schedulingLink) {
+      meetingLink = schedulingLink;
+    } else if (mailbox.provider === "GMAIL_API") {
+      meetingLink = await createMeetSpace(resolveGmailConfig(decryptMailboxConfig(mailbox.config)));
+    }
+    if (meetingLink && !classification.suggestedReply.includes(meetingLink)) {
+      classification.suggestedReply = `${
+        classification.suggestedReply
+      }\n\nYou can grab a time with me here: ${meetingLink}`.trim();
+    }
+  }
 
   // 4. Automated actions
   if (
@@ -154,6 +182,7 @@ export async function ingestInboundReply(
             intentCategory: classification.intentCategory,
             summary: classification.summary,
             suggestedReply: classification.suggestedReply,
+            meetingLink,
             transcript: transcriptJson,
             alertedAt: new Date(),
           },
@@ -166,6 +195,7 @@ export async function ingestInboundReply(
             intentCategory: classification.intentCategory,
             summary: classification.summary,
             suggestedReply: classification.suggestedReply,
+            meetingLink,
             transcript: transcriptJson,
             urgencyMinutes: 15,
           },

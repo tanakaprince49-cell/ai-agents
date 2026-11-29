@@ -236,6 +236,8 @@ export async function classifyReply(input: {
   replyText: string;
   hint?: string;
   workspaceId?: string | null;
+  /** Owner's booking link — the AI includes it when proposing next steps. */
+  schedulingLink?: string | null;
 }): Promise<ReplyClassification> {
   const provider = getAiProvider();
   const prompt = `Classify this reply to a cold outreach email into exactly ONE category:
@@ -262,7 +264,7 @@ Subject: ${input.replySubject}
 ${truncate(input.replyText, 1500)}
 """
 
-Also write: (a) a 1-2 sentence summary for the business owner, (b) a short human suggested reply (under 80 words) — for POSITIVE_INTEREST propose specific next steps; for UNSUBSCRIBE_OPT_OUT confirm removal, no selling.${jsonShapeHint(
+Also write: (a) a 1-2 sentence summary for the business owner, (b) a short human suggested reply (under 80 words) — for POSITIVE_INTEREST propose specific next steps; for UNSUBSCRIBE_OPT_OUT confirm removal, no selling.${input.schedulingLink ? ` The sender's scheduling link is ${input.schedulingLink} — for POSITIVE_INTEREST, end the suggested reply by offering a call and include this exact link as the way to book it.` : ""}${jsonShapeHint(
     `{"intentCategory":"<one of the categories>","summary":"...","suggestedReply":"..."}`,
   )}`;
 

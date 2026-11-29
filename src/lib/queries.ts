@@ -248,6 +248,7 @@ export async function getSettingsPageData(workspaceId: string) {
     settings: {
       alertChannels: settings.alertChannels ?? {},
       safety: settings.safety ?? {},
+      schedulingLink: settings.schedulingLink ?? "",
     },
     profile: settings.profile ?? {},
     owner: { email: workspace.owner.email, name: workspace.owner.name },

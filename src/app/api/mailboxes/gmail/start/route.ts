@@ -25,7 +25,7 @@ export async function GET(req: Request) {
     redirect_uri: `${origin}/api/mailboxes/gmail/callback`,
     response_type: "code",
     scope:
-      "openid email https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/gmail.readonly",
+      "openid email https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/meetings.space.created",
     access_type: "offline",
     prompt: "consent",
     include_granted_scopes: "true",

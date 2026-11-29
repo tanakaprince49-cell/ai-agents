@@ -165,6 +165,7 @@ model LeadReplyAlert {
   intentCategory String
   summary        String
   suggestedReply String?
+  meetingLink    String?
   transcript     String?
   urgencyMinutes Int              @default(15)
   channelResults String?

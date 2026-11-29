@@ -636,6 +636,57 @@ export function AlertChannelsForm({ channels }: { channels: Channels }) {
   );
 }
 
+export function SchedulingCard({ schedulingLink }: { schedulingLink?: string }) {
+  const router = useRouter();
+  const [link, setLink] = useState(schedulingLink ?? "");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+
+  const save = async () => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ schedulingLink: link.trim() }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json.error ?? "Failed");
+      setNote(link.trim() ? "Scheduling link saved." : "Cleared — Google Meet links will be created automatically.");
+      router.refresh();
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="card p-6">
+      <h2 className="mb-1 font-display text-base font-semibold text-slate-900">Scheduling Link</h2>
+      <p className="mb-4 text-xs leading-relaxed text-slate-500">
+        When a prospect replies with interest, the AI offers this link so they can book you
+        instantly. Leave it empty and gdeck will create a Google Meet link automatically when
+        one is needed.
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <input
+          className="input max-w-md flex-1"
+          type="url"
+          value={link}
+          onChange={(e) => setLink(e.target.value)}
+          placeholder="https://calendly.com/your-name/15min"
+        />
+        <button className="btn-primary text-xs" onClick={save} disabled={busy}>
+          {busy ? "Saving…" : "Save Link"}
+        </button>
+        {note ? <span className="text-xs font-medium text-blue-700">{note}</span> : null}
+      </div>
+    </div>
+  );
+}
+
 export function PlanCard({
   planTier,
   quota,

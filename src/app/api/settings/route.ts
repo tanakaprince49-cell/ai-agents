@@ -23,6 +23,7 @@ type Body = {
     businessHoursEnd?: number;
   };
   workspaceName?: string;
+  schedulingLink?: string;
 };
 
 export async function POST(req: Request) {
@@ -38,6 +39,9 @@ export async function POST(req: Request) {
         settings: JSON.stringify({
           ...current,
           ...(body.alertChannels ? { alertChannels: body.alertChannels } : {}),
+          ...(body.schedulingLink !== undefined
+            ? { schedulingLink: body.schedulingLink.trim().slice(0, 300) || undefined }
+            : {}),
           ...(body.safety ? { safety: { ...current.safety, ...body.safety } } : {}),
         }),
       },

@@ -20,6 +20,7 @@ export type AlertPayload = {
   intent: string;
   summary: string;
   suggestedReply: string | null;
+  meetingLink?: string | null;
   urgencyMinutes: number;
   thread: { direction: string; body: string; at: string }[];
   dashboardUrl: string;
@@ -48,6 +49,7 @@ async function payloadFromAlert(workspaceId: string, alertId: string): Promise<{
       intent: alert.intentCategory,
       summary: alert.summary,
       suggestedReply: alert.suggestedReply,
+      meetingLink: alert.meetingLink ?? null,
       urgencyMinutes: alert.urgencyMinutes,
       thread: parseJsonField<AlertPayload["thread"]>(alert.transcript, []),
       dashboardUrl: `${env.appUrl}/alerts`,
@@ -260,6 +262,7 @@ export async function dispatchTestAlert(workspaceId: string): Promise<ChannelRes
     intent: "POSITIVE_INTEREST",
     summary: "This is a TEST alert from gdeck. If you can read this, the channel works!",
     suggestedReply: "Test suggested reply — in a real alert this is AI-drafted for you to copy/send.",
+    meetingLink: "https://meet.google.com/abc-defg-hij",
     urgencyMinutes: 15,
     thread: [
       { direction: "OUTBOUND", body: "(sample outreach email)", at: new Date().toISOString() },

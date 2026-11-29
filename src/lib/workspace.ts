@@ -32,6 +32,10 @@ export type WorkspaceSettings = {
     businessHoursEnd?: number;
   };
   profile?: UserProfile;
+  /** Owner's scheduling link (Calendly etc.) — included by the AI when a
+   *  prospect shows buying intent. When unset, a Google Meet link is created
+   *  on demand instead. */
+  schedulingLink?: string;
   /** Last successful onboarding analysis, keyed by a hash of its inputs.
    *  Retries/double-clicks with identical inputs are served from here
    *  instead of burning another Gemini call. */
