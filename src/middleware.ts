@@ -24,6 +24,9 @@ export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   if (
+    pathname === "/" || // public landing page (also checked by Google verification)
+    pathname === "/privacy.html" || // public legal pages — required for OAuth verification
+    pathname === "/terms.html" ||
     pathname === "/login" ||
     pathname.startsWith("/api/auth") ||
     pathname === "/api/health" ||

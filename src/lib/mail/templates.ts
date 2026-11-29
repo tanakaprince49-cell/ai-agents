@@ -58,7 +58,7 @@ function layout(opts: {
       </tr></table>
 
       <!-- Card -->
-      <table role="presentation" width="600" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="max-width:600px;width:100%;background-color:rgba(255,255,255,0.66);border:1px solid rgba(219,234,254,0.85);border-radius:16px;box-shadow:0 12px 32px rgba(37,99,235,0.10);">
+      <table role="presentation" width="600" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="max-width:600px;width:100%;background-color:rgba(255,255,255,0.45);border:1px solid rgba(219,234,254,0.85);border-radius:16px;box-shadow:0 12px 32px rgba(37,99,235,0.10);">
         <tr>
           <td height="5" bgcolor="#2563eb" style="height:5px;border-radius:16px 16px 0 0;background:linear-gradient(90deg,#1d4ed8 0%,#2563eb 55%,#38bdf8 100%);font-size:0;line-height:0;">&nbsp;</td>
         </tr>
@@ -144,7 +144,7 @@ export function alertEmailHtml(p: AlertEmailPayload): string {
   const isMeet = (p.meetingLink ?? "").includes("meet.google.com");
   const meeting = p.meetingLink
     ? `<h3 style="margin:28px 0 10px;font-size:12px;font-weight:800;color:#0f172a;text-transform:uppercase;letter-spacing:0.8px;">Book the call</h3>
-       <div bgcolor="#eff6ff" style="background-color:rgba(239,246,255,0.68);border:1px solid rgba(191,219,254,0.85);border-radius:12px;padding:14px 16px;">
+       <div bgcolor="#eff6ff" style="background-color:rgba(239,246,255,0.5);border:1px solid rgba(191,219,254,0.85);border-radius:12px;padding:14px 16px;">
          <p style="margin:0 0 4px;font-size:13px;line-height:1.6;color:#1e3a8a;">
            ${isMeet ? "A Google Meet room is ready for this call:" : "Your scheduling link is ready to share:"}
          </p>
@@ -156,7 +156,7 @@ export function alertEmailHtml(p: AlertEmailPayload): string {
     ? `<h3 style="margin:30px 0 12px;font-size:12px;font-weight:800;color:#0f172a;text-transform:uppercase;letter-spacing:0.8px;">Conversation</h3>
        ${p.thread
          .map(
-           (t) => `<div bgcolor="${t.direction === "INBOUND" ? "#eff6ff" : "#f8fafc"}" style="border-left:3px solid ${t.direction === "INBOUND" ? "#2563eb" : "#c7d9f8"};background-color:${t.direction === "INBOUND" ? "rgba(239,246,255,0.68)" : "rgba(248,250,252,0.55)"};border-radius:0 10px 10px 0;padding:11px 15px;margin:0 0 8px;">
+           (t) => `<div bgcolor="${t.direction === "INBOUND" ? "#eff6ff" : "#f8fafc"}" style="border-left:3px solid ${t.direction === "INBOUND" ? "#2563eb" : "#c7d9f8"};background-color:${t.direction === "INBOUND" ? "rgba(239,246,255,0.5)" : "rgba(248,250,252,0.38)"};border-radius:0 10px 10px 0;padding:11px 15px;margin:0 0 8px;">
              <p style="margin:0 0 4px;font-size:11px;font-weight:700;color:#64748b;">${t.direction === "INBOUND" ? esc(p.lead.company) : "You"} &middot; ${esc(fmtTime(t.at))}</p>
              <p style="margin:0;font-size:13px;line-height:1.65;color:#334155;white-space:pre-wrap;">${esc(t.body)}</p>
            </div>`,
@@ -166,7 +166,7 @@ export function alertEmailHtml(p: AlertEmailPayload): string {
 
   const suggested = p.suggestedReply
     ? `<h3 style="margin:28px 0 10px;font-size:12px;font-weight:800;color:#0f172a;text-transform:uppercase;letter-spacing:0.8px;">Suggested reply</h3>
-       <div bgcolor="#f8fafc" style="background-color:rgba(248,250,252,0.6);border:1px solid rgba(226,232,240,0.8);border-radius:12px;padding:14px 16px;">
+       <div bgcolor="#f8fafc" style="background-color:rgba(248,250,252,0.42);border:1px solid rgba(226,232,240,0.8);border-radius:12px;padding:14px 16px;">
          <p style="margin:0;font-size:14px;line-height:1.7;color:#1e293b;white-space:pre-wrap;">${esc(p.suggestedReply)}</p>
        </div>`
     : "";
@@ -178,7 +178,7 @@ export function alertEmailHtml(p: AlertEmailPayload): string {
     title: `${p.lead.company} replied with interest`,
     subtitle: `A prospect just showed buying intent. Responding within ${p.urgencyMinutes} minutes gives you the best chance of converting.`,
     body: `
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f8fbff" style="border:1px solid rgba(219,234,254,0.9);border-radius:12px;padding:10px 20px;background-color:rgba(248,251,255,0.7);">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f8fbff" style="border:1px solid rgba(219,234,254,0.9);border-radius:12px;padding:10px 20px;background-color:rgba(248,251,255,0.5);">
         ${leadRows}
       </table>
       <h3 style="margin:26px 0 8px;font-size:12px;font-weight:800;color:#0f172a;text-transform:uppercase;letter-spacing:0.8px;">Summary</h3>
@@ -229,7 +229,7 @@ export function mailboxTestEmailHtml(email: string, provider: string): string {
     title: "Your mailbox is connected and sending",
     subtitle: `This test confirms gdeck can send email through ${email}.`,
     body: `
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f8fbff" style="border:1px solid rgba(219,234,254,0.9);border-radius:12px;padding:10px 20px;background-color:rgba(248,251,255,0.7);">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f8fbff" style="border:1px solid rgba(219,234,254,0.9);border-radius:12px;padding:10px 20px;background-color:rgba(248,251,255,0.5);">
         ${row("Mailbox", `<strong>${esc(email)}</strong>`)}
         ${row("Provider", esc(provider === "GMAIL_API" ? "Gmail (Google OAuth)" : "SMTP"))}
         ${row("Verified at", esc(fmtTime(new Date().toISOString())))}
