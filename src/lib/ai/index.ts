@@ -65,7 +65,7 @@ Tasks:
     system: SYSTEM_BASE,
     prompt,
     temperature: 0.5,
-    maxOutputTokens: 1400,
+    maxOutputTokens: 8192,
     workspaceId: input.workspaceId,
   });
 
@@ -126,7 +126,7 @@ Rules:
     system: SYSTEM_BASE,
     prompt,
     temperature: 0.2,
-    maxOutputTokens: 1500,
+    maxOutputTokens: 4096,
     workspaceId: input.workspaceId,
   });
 
@@ -205,7 +205,7 @@ STRICT RULES for every email:
     system: SYSTEM_BASE,
     prompt,
     temperature: 0.7,
-    maxOutputTokens: 1800,
+    maxOutputTokens: 8192,
     workspaceId: input.workspaceId,
   });
 
@@ -295,7 +295,7 @@ Also write: (a) a 1-2 sentence summary for the business owner, (b) a short human
     system: SYSTEM_BASE,
     prompt,
     temperature: 0.2,
-    maxOutputTokens: 700,
+    maxOutputTokens: 4096,
     workspaceId: input.workspaceId,
   });
 
