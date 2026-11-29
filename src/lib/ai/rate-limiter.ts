@@ -75,7 +75,13 @@ function minuteWindowStart(now = new Date()): Date {
   return new Date(now.getTime() - 60_000);
 }
 
-const REAL_CALLS = { operation: { not: CIRCUIT_OPERATION } } as const;
+// Only attempts that actually reached the engine count against the budget.
+// RATE_LIMITED attempts were rejected before processing (Google does not
+// bill 429s either) — counting them punished users for engine-side hiccups.
+const REAL_CALLS = {
+  operation: { not: CIRCUIT_OPERATION },
+  status: { not: "RATE_LIMITED" },
+} as const;
 
 /**
  * DB-backed budget guard shared by the Next.js server and the background

@@ -125,7 +125,7 @@ export class GeminiProvider implements AIProvider {
         } catch {
           text = "";
         }
-        if (!text.trim()) throw new Error("Empty response from Gemini");
+        if (!text.trim()) throw new Error("Max AI returned an empty response — please try again.");
 
         const data = parseJsonLoose<T>(text);
         const tokens =
@@ -184,8 +184,13 @@ export class GeminiProvider implements AIProvider {
           );
         }
 
-        // Transient errors (per-minute 429, timeout, empty/non-JSON output):
-        // ONE retry max — every attempt burns daily quota.
+        // Per-minute 429: never auto-retry. An instant second attempt almost
+        // certainly fails again and still gets logged — fail fast instead;
+        // the caller's message tells the user to wait ~30s.
+        if (isRateLimitError(err)) break;
+
+        // Other transient errors (timeout, empty/non-JSON output): ONE retry
+        // max — every attempt risks burning daily quota.
         if (billableAttempts < MAX_BILLABLE_ATTEMPTS) {
           await sleep(Math.min(2 ** billableAttempts * 1000, 4_000) + Math.random() * 600);
           continue;
@@ -196,9 +201,11 @@ export class GeminiProvider implements AIProvider {
 
     if (isRateLimitError(lastError)) {
       throw new RateLimitExceededError(
-        "Google's AI engine is rate-limiting requests right now — wait ~30 seconds and try again.",
+        "Max AI is busy right now — wait about 30 seconds and try again.",
       );
     }
-    throw lastError instanceof Error ? lastError : new Error(String(lastError));
+    // Never leak raw provider errors (they can name the vendor or dump JSON).
+    console.error("[ai] unrecoverable:", lastError);
+    throw new Error("Max AI could not complete that request — please try again in a moment.");
   }
 }

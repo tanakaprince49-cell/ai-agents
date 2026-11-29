@@ -120,38 +120,19 @@ export function OnboardingWizard() {
       location,
       niche,
     };
-    // The free Gemini tier queues requests under load — auto-retry once on a
-    // timeout/edge error before bothering the user with a failure.
-    let lastError: unknown = null;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        const json = await postJson("/api/onboarding/analyze", payload, 75_000);
-        if (json.businessName && !businessName) setBusinessName(json.businessName as string);
-        setScrapeOk((json.scrape as { ok?: boolean } | undefined)?.ok ?? null);
-        setExtraction(json.extraction as Extraction);
-        setQueriesText((((json.extraction as Extraction).searchQueries) ?? []).join("\n"));
-        lastError = null;
-        break;
-      } catch (err) {
-        lastError = err;
-        const msg = err instanceof Error ? err.message : "";
-        // Daily quota exhausted — retrying burns tokens for nothing. The
-        // server message already carries the reset time; show it and stop.
-        if (/quota|resumes at|resets at|daily/i.test(msg)) break;
-        if (attempt === 1) break;
-        if (/capacity|rate-limiting/i.test(msg)) {
-          // Per-minute bucket is full — wait for the minute window to roll.
-          await new Promise((r) => setTimeout(r, 20_000));
-        } else if (/timed out|504|busy|Network error/i.test(msg)) {
-          // Safe retry: if the first attempt actually succeeded server-side,
-          // this one is served from the analysis cache — zero tokens spent.
-          await new Promise((r) => setTimeout(r, 3_000));
-        } else {
-          break; // permanent error (bad key, invalid input) — show it now
-        }
-      }
+    // One attempt only — silent auto-retries burn the shared daily quota.
+    // If the engine is busy, the message says to wait ~30s and the user
+    // retries deliberately with the button below. A retry after a server-side
+    // success is free anyway (24h analysis cache).
+    try {
+      const json = await postJson("/api/onboarding/analyze", payload, 75_000);
+      if (json.businessName && !businessName) setBusinessName(json.businessName as string);
+      setScrapeOk((json.scrape as { ok?: boolean } | undefined)?.ok ?? null);
+      setExtraction(json.extraction as Extraction);
+      setQueriesText((((json.extraction as Extraction).searchQueries) ?? []).join("\n"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
     }
-    if (lastError) setError(lastError instanceof Error ? lastError.message : String(lastError));
     setAnalyzing(false);
   }, [websiteUrl, offerDescription, differentiator, location, niche, businessName]);
 
