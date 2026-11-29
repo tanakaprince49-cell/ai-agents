@@ -4,6 +4,11 @@
  *  Every template produces BOTH an HTML part and a clean plain-text part. */
 
 const LOGO_URL = "https://gdeck.org/images/gdeck-logo.png";
+/** Animated wind banner (the login screen's CoolBlueWindBackdrop rendered as
+ *  a looping GIF — email clients strip CSS animations, GIF is the reliable
+ *  way to animate email; Outlook shows its first frame, which is a complete
+ *  static design). */
+const WIND_URL = "https://gdeck.org/images/email-wind.gif";
 
 function esc(s: string): string {
   return s
@@ -54,7 +59,9 @@ function layout(opts: {
       <!-- Card -->
       <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background-color:#ffffff;border:1px solid #dbeafe;border-radius:16px;box-shadow:0 12px 32px rgba(37,99,235,0.08);">
         <tr>
-          <td height="5" bgcolor="#2563eb" style="height:5px;border-radius:16px 16px 0 0;background:linear-gradient(90deg,#1d4ed8 0%,#2563eb 55%,#38bdf8 100%);font-size:0;line-height:0;">&nbsp;</td>
+          <td bgcolor="#f6f9fe" style="border-radius:16px 16px 0 0;font-size:0;line-height:0;">
+            <img src="${WIND_URL}" width="600" alt="" style="display:block;width:100%;max-width:600px;height:auto;border-radius:16px 16px 0 0;" />
+          </td>
         </tr>
         <tr>
           <td style="padding:34px 36px 30px;">
