@@ -40,7 +40,7 @@ export function MailboxManager({
   const [showSmtp, setShowSmtp] = useState(false);
   const [label, setLabel] = useState("");
   const [email, setEmail] = useState("");
-  const [dailyLimit, setDailyLimit] = useState(35);
+  const [dailyLimit, setDailyLimit] = useState(4);
   const [config, setConfig] = useState<Record<string, string>>({});
 
   const call = async (url: string, body: unknown) => {
@@ -74,8 +74,8 @@ export function MailboxManager({
 
   const addSmtp = async () => {
     try {
-      await call("/api/settings/mailboxes", { provider: "SMTP", label, email, dailyLimit, config });
-      setNote("SMTP mailbox connected");
+      const msg = await call("/api/settings/mailboxes", { provider: "SMTP", label, email, dailyLimit, config });
+      setNote(msg);
       setShowSmtp(false);
       setConfig({});
       setLabel("");
@@ -493,6 +493,7 @@ export function DangerZone() {
 export function AlertChannelsForm({ channels }: { channels: Channels }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [testing, setTesting] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [emailTo, setEmailTo] = useState(channels.email?.to ?? "");
   const [telegramToken, setTelegramToken] = useState(channels.telegram?.botToken ?? "");
@@ -524,12 +525,32 @@ export function AlertChannelsForm({ channels }: { channels: Channels }) {
       });
       const json = await res.json();
       if (!res.ok || !json.ok) throw new Error(json.error ?? "Failed");
-      setNote("Channels saved — test delivery from Interested Buyers.");
+      setNote("Channels saved — hit Send Test Alert to verify real delivery.");
       router.refresh();
     } catch (err) {
       setNote(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const sendTest = async () => {
+    setTesting(true);
+    setNote(null);
+    try {
+      const res = await fetch("/api/alerts/test", { method: "POST" });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json.error ?? "Test failed");
+      const results = (json.results ?? []) as { channel: string; ok: boolean; detail: string }[];
+      setNote(
+        results
+          .map((r) => `${r.ok ? "✓" : "✗"} ${r.channel}: ${r.detail}`)
+          .join("   ·   "),
+      );
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : String(err));
+    } finally {
+      setTesting(false);
     }
   };
 
@@ -539,8 +560,8 @@ export function AlertChannelsForm({ channels }: { channels: Channels }) {
         Instant Buyer Alert Channels
       </h2>
       <p className="mb-4 text-xs leading-relaxed text-slate-500">
-        Triggered immediately whenever a prospect replies with positive interest. Leave any field
-        empty to fall back to server environment variables.
+        Triggered immediately whenever a prospect replies with positive interest. Alert emails are
+        delivered through your connected mailbox when no SMTP server is configured.
       </p>
       <div className="grid gap-3.5 sm:grid-cols-2">
         <div>
@@ -599,11 +620,18 @@ export function AlertChannelsForm({ channels }: { channels: Channels }) {
         </div>
       </div>
       <div className="mt-5 flex flex-wrap items-center gap-3">
-        <button className="btn-primary text-xs" onClick={save} disabled={busy}>
+        <button className="btn-primary text-xs" onClick={save} disabled={busy || testing}>
           {busy ? "Saving…" : "Save Alert Channels"}
         </button>
-        {note ? <span className="text-xs font-medium text-blue-700">{note}</span> : null}
+        <button className="btn-secondary text-xs" onClick={sendTest} disabled={busy || testing}>
+          {testing ? "Sending…" : "Send Test Alert"}
+        </button>
       </div>
+      {note ? (
+        <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700">
+          {note}
+        </p>
+      ) : null}
     </div>
   );
 }

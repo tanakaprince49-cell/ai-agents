@@ -1,6 +1,8 @@
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
+import { transportForMailbox, withMailboxConfig } from "@/lib/mail";
+import { generateMessageId } from "@/lib/mail/mime";
 import { getWorkspaceSettings, parseJsonField, type AlertChannels } from "@/lib/workspace";
 
 export type ChannelResult = { channel: string; ok: boolean; detail: string };
@@ -126,10 +128,57 @@ async function sendWebhook(url: string, channel: string, body: unknown): Promise
   return { channel, ok: true, detail: "Webhook delivered" };
 }
 
-async function sendEmailAlert(to: string, p: AlertPayload): Promise<ChannelResult> {
+async function sendEmailAlert(to: string, p: AlertPayload, workspaceId: string): Promise<ChannelResult> {
+  const subject = `🔥 Hot lead: ${p.lead.company} wants to hear from you (respond in ${p.urgencyMinutes} min)`;
+  const text = [
+    `POSITIVE REPLY RECEIVED`,
+    ``,
+    `Lead: ${p.lead.name} — ${p.lead.company} (${p.lead.email})`,
+    `Fit score: ${p.lead.fitScore}/100`,
+    `Buying trigger: ${p.lead.buyingSignal ?? "n/a"}`,
+    ``,
+    `Summary: ${p.summary}`,
+    ``,
+    `Suggested reply:`,
+    p.suggestedReply ?? "—",
+    ``,
+    `Full thread: ${p.dashboardUrl}`,
+    ``,
+    `Thread transcript:`,
+    ...p.thread.map((t) => `[${t.direction}] ${t.at}\n${t.body}\n`),
+  ].join("\n");
+
   const smtpHost = env.alerts.smtpHost || env.smtp.host;
   if (!smtpHost) {
-    return { channel: "email", ok: false, detail: "No SMTP configured for alert emails (set ALERT_SMTP_HOST or SMTP_HOST)" };
+    // No SMTP server configured — deliver through the workspace's connected
+    // mailbox (e.g. the Gmail they connected via OAuth) so alert emails work
+    // for real with zero extra setup.
+    const mailbox = await db.mailbox.findFirst({
+      where: { workspaceId, status: "ACTIVE" },
+      orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
+    });
+    if (!mailbox) {
+      return { channel: "email", ok: false, detail: "No SMTP configured and no connected mailbox to send through" };
+    }
+    try {
+      const transport = transportForMailbox(mailbox);
+      await transport.send(
+        withMailboxConfig(
+          {
+            from: mailbox.email,
+            to,
+            subject,
+            text,
+            messageId: generateMessageId("alert", mailbox.email.split("@")[1] ?? undefined),
+            config: undefined,
+          },
+          mailbox,
+        ),
+      );
+      return { channel: "email", ok: true, detail: `Sent to ${to} via ${mailbox.email}` };
+    } catch (err) {
+      return { channel: "email", ok: false, detail: err instanceof Error ? err.message : String(err) };
+    }
   }
   try {
     const nodemailer = await import("nodemailer");
@@ -143,28 +192,7 @@ async function sendEmailAlert(to: string, p: AlertPayload): Promise<ChannelResul
           : undefined,
     });
     try {
-      await transporter.sendMail({
-        from: env.alerts.smtpFrom,
-        to,
-        subject: `🔥 Hot lead: ${p.lead.company} wants to hear from you (respond in ${p.urgencyMinutes} min)`,
-        text: [
-          `POSITIVE REPLY RECEIVED`,
-          ``,
-          `Lead: ${p.lead.name} — ${p.lead.company} (${p.lead.email})`,
-          `Fit score: ${p.lead.fitScore}/100`,
-          `Buying trigger: ${p.lead.buyingSignal ?? "n/a"}`,
-          ``,
-          `Summary: ${p.summary}`,
-          ``,
-          `Suggested reply:`,
-          p.suggestedReply ?? "—",
-          ``,
-          `Full thread: ${p.dashboardUrl}`,
-          ``,
-          `Thread transcript:`,
-          ...p.thread.map((t) => `[${t.direction}] ${t.at}\n${t.body}\n`),
-        ].join("\n"),
-      });
+      await transporter.sendMail({ from: env.alerts.smtpFrom, to, subject, text });
     } finally {
       transporter.close();
     }
@@ -192,11 +220,11 @@ function resolveChannels(workspace: { settings: unknown }): AlertChannels {
   };
 }
 
-async function fanOut(channels: AlertChannels, payload: AlertPayload): Promise<ChannelResult[]> {
+async function fanOut(channels: AlertChannels, payload: AlertPayload, workspaceId: string): Promise<ChannelResult[]> {
   const results: ChannelResult[] = [{ channel: "in_app", ok: true, detail: "Visible in the Hot Leads dashboard" }];
 
   const jobs: Promise<ChannelResult>[] = [];
-  if (channels.email?.to) jobs.push(sendEmailAlert(channels.email.to, payload));
+  if (channels.email?.to) jobs.push(sendEmailAlert(channels.email.to, payload, workspaceId));
   if (channels.telegram?.botToken) jobs.push(sendTelegram(channels.telegram, payload));
   if (channels.slack?.webhookUrl) jobs.push(sendWebhook(channels.slack.webhookUrl, "slack", slackFormat(payload)));
   if (channels.discord?.webhookUrl) jobs.push(sendWebhook(channels.discord.webhookUrl, "discord", discordFormat(payload)));
@@ -219,7 +247,7 @@ export async function dispatchLeadAlert(input: {
   const workspace = await db.workspace.findUniqueOrThrow({ where: { id: input.workspaceId } });
   const { payload } = await payloadFromAlert(input.workspaceId, input.alertId);
   const channels = resolveChannels(workspace);
-  const results = await fanOut(channels, payload);
+  const results = await fanOut(channels, payload, input.workspaceId);
 
   await db.leadReplyAlert.update({
     where: { id: alert.id },
@@ -254,7 +282,7 @@ export async function dispatchTestAlert(workspaceId: string): Promise<ChannelRes
   };
 
   const configured = [channels.email, channels.telegram, channels.slack, channels.discord, channels.webhook].filter(Boolean).length;
-  const results = await fanOut(channels, testPayload);
+  const results = await fanOut(channels, testPayload, workspaceId);
   if (configured === 0) {
     results.push({
       channel: "none",

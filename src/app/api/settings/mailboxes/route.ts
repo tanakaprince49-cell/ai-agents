@@ -2,6 +2,7 @@ import { apiError, ok, readJson } from "@/lib/api";
 import { encryptSecret } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
+import { resolveSmtpConfig, SmtpTransport } from "@/lib/mail/smtp-transport";
 import { ensureDefaultWorkspace } from "@/lib/workspace";
 
 type Body = {
@@ -54,6 +55,25 @@ export async function POST(req: Request) {
         ? env.gmail.userEmail || "gmail-mailbox"
         : env.smtp.user || env.smtp.from || "smtp-mailbox");
 
+    // VERIFY BEFORE SAVE: an SMTP mailbox is only created after a real
+    // connection succeeds — no verified credentials, no "connected" state.
+    let verifyMessage = "";
+    if (provider === "SMTP") {
+      const resolved = resolveSmtpConfig(body.config ?? {});
+      if (!resolved.smtpHost || !resolved.smtpUser || !resolved.smtpPass) {
+        throw new Error(
+          "SMTP host, user and password are required — there is no SMTP fallback configured on the server, so nothing was saved.",
+        );
+      }
+      const verification = await new SmtpTransport().verify(body.config ?? {});
+      if (!verification.ok) {
+        throw new Error(
+          `SMTP verification failed: ${verification.message}. Check the host, port, user and password — nothing was saved.`,
+        );
+      }
+      verifyMessage = verification.message;
+    }
+
     const mailbox = await db.mailbox.create({
       data: {
         workspaceId: ws.id,
@@ -72,7 +92,12 @@ export async function POST(req: Request) {
       await db.mailbox.update({ where: { id: mailbox.id }, data: { isPrimary: true } });
     }
 
-    return ok({ mailbox: { id: mailbox.id, provider: mailbox.provider, email: mailbox.email } });
+    return ok({
+      mailbox: { id: mailbox.id, provider: mailbox.provider, email: mailbox.email },
+      message: verifyMessage
+        ? `SMTP verified and connected — ${verifyMessage}`
+        : "Mailbox connected",
+    });
   } catch (err) {
     return apiError(err);
   }

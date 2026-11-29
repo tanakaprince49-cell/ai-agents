@@ -3,7 +3,7 @@ import { CampaignStatus, MailboxStatus } from "@/lib/enums";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { getWorkspaceSettings } from "@/lib/workspace";
-import { randInt, sleep, startOfLocalDay } from "@/lib/utils";
+import { parseJsonField, randInt, sleep, startOfLocalDay } from "@/lib/utils";
 
 export type SafetyConfig = {
   dailyLimit: number;
@@ -22,10 +22,15 @@ export function getSafetyConfig(
 ): SafetyConfig {
   const settings = workspace ? getWorkspaceSettings(workspace) : {};
   return {
-    dailyLimit:
-      mailbox?.dailyLimit ??
-      settings.safety?.dailyLimit ??
+    // Hard anti-spam ceiling: the effective cap is the LOWEST of the
+    // per-mailbox value, the workspace setting, the env default, and the
+    // absolute max (4/day while a domain warms up).
+    dailyLimit: Math.min(
+      mailbox?.dailyLimit ?? Number.MAX_SAFE_INTEGER,
+      settings.safety?.dailyLimit ?? Number.MAX_SAFE_INTEGER,
       env.mailboxDailyLimitDefault,
+      env.maxMailboxDailyLimit,
+    ),
     startHour: settings.safety?.businessHoursStart ?? env.businessHoursStart,
     endHour: settings.safety?.businessHoursEnd ?? env.businessHoursEnd,
     timezone: env.businessTimezone,
@@ -61,6 +66,20 @@ export async function checkCanSendNow(
 ): Promise<SendGateResult> {
   if (mailbox.status !== "ACTIVE") {
     return { ok: false, reason: "Mailbox is paused" };
+  }
+
+  // Random-spacing gate: after every send the mailbox gets a randomized
+  // nextSendAt (60–150 min out), so emails trickle out at irregular,
+  // human-looking times instead of machine bursts.
+  const spacing = parseJsonField<{ nextSendAt?: string }>(mailbox.config, {});
+  if (spacing.nextSendAt) {
+    const slot = new Date(spacing.nextSendAt);
+    if (!Number.isNaN(slot.getTime()) && slot.getTime() > Date.now()) {
+      return {
+        ok: false,
+        reason: `Anti-spam spacing — next send slot ${slot.toISOString().slice(11, 16)} UTC`,
+      };
+    }
   }
 
   const cfg = getSafetyConfig(workspace, mailbox);
@@ -105,17 +124,25 @@ export async function evaluateBounceHealth(
   return { ok: true, rate };
 }
 
-/** Count a successful send (with daily-counter roll-over). */
+/** Count a successful send (with daily-counter roll-over) and schedule the
+ *  NEXT send at a random offset (60–150 min) — this is what makes outbound
+ *  mail arrive at different, human-looking times instead of bursts. */
 export async function registerSend(mailboxId: string) {
   const today = startOfLocalDay();
   const mailbox = await db.mailbox.findUniqueOrThrow({ where: { id: mailboxId } });
   const sameDay = mailbox.sentTodayDate?.getTime() === today.getTime();
+  const nextSendAt = new Date(Date.now() + randInt(60, 150) * 60_000).toISOString();
+  const config = JSON.stringify({
+    ...parseJsonField<Record<string, unknown>>(mailbox.config, {}),
+    nextSendAt,
+  });
   await db.mailbox.update({
     where: { id: mailboxId },
     data: {
       sentToday: sameDay ? mailbox.sentToday + 1 : 1,
       sentTodayDate: sameDay ? mailbox.sentTodayDate : today,
       sentTotal: mailbox.sentTotal + 1,
+      config,
     },
   });
 }

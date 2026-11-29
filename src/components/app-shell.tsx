@@ -19,8 +19,8 @@ export default async function AppShell({
     getAiUsageToday(),
   ]);
   const providerLabel = env.geminiApiKey
-    ? `Live engine · ${env.geminiModel}`
-    : "Engine offline — add GEMINI_API_KEY";
+    ? "Live engine · Max AI"
+    : "Engine offline — add the AI engine key";
   const profile = getWorkspaceSettings(ws).profile ?? {};
 
   return (

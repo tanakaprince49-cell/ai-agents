@@ -8,7 +8,6 @@ import {
   getSafetyConfig,
   registerBounce,
   registerSend,
-  sleepJitter,
 } from "@/lib/pipeline/safety";
 import { cancelPendingMessagesForLead } from "@/lib/workspace";
 
@@ -249,9 +248,8 @@ export async function processSendQueue(
           },
         });
         await db.lead.update({ where: { id: lead.id }, data: { status: "CONTACTED" } });
-        await registerSend(mailboxId);
+        await registerSend(mailboxId); // also schedules the next randomized send slot
         summary.sent++;
-        await sleepJitter(cfg);
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : String(err);
         await db.outreachMessage.update({

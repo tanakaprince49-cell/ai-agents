@@ -143,13 +143,13 @@ export function SidebarNav({
           <div className="mb-1.5 flex items-center justify-between text-xs text-slate-600">
             <span className="font-medium">Daily engine capacity</span>
             <span className="font-mono text-[11px] font-semibold tabular-nums text-slate-800">
-              {requestsToday}/{rpdLimit}
+              {Math.min(requestsToday, rpdLimit)}/{rpdLimit}
             </span>
           </div>
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-blue-100">
             <AnimatedBar
               pct={quotaPct}
-              colorClass={quotaPct > 80 ? "bg-amber-500" : "bg-blue-600"}
+              colorClass={quotaPct >= 100 ? "bg-rose-500" : quotaPct > 80 ? "bg-amber-500" : "bg-blue-600"}
             />
           </div>
           <p className="mt-2 text-[11px] text-slate-500">

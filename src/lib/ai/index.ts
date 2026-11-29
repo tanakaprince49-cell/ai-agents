@@ -21,7 +21,7 @@ export function getAiProvider(): AIProvider {
   if (providerInstance) return providerInstance;
   if (!env.geminiApiKey) {
     throw new Error(
-      "GEMINI_API_KEY is not configured. Add a free key from https://aistudio.google.com/apikey to your environment variables to enable the AI engine.",
+      "The AI engine is not configured yet — the site owner needs to add the AI API key to the server environment variables.",
     );
   }
   providerInstance = new GeminiProvider(env.geminiApiKey, env.geminiModel);

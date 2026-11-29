@@ -179,7 +179,7 @@ export class GeminiProvider implements AIProvider {
           const until = retryMs ? new Date(Date.now() + retryMs) : nextPacificMidnight();
           await tripQuotaCircuit(until, "google_daily_quota");
           throw new QuotaExhaustedError(
-            `Google's daily free-tier quota is exhausted — the engine resumes at ${utcTimeHM(until)}. Nothing further will be sent until then, so no tokens are wasted. Your campaigns pick up automatically after the reset.`,
+            `The daily AI quota is exhausted — the engine resumes at ${utcTimeHM(until)}. Nothing further will be sent until then, so no tokens are wasted. Your campaigns pick up automatically after the reset.`,
             until,
           );
         }

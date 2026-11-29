@@ -35,7 +35,10 @@ export const env = {
   serperApiKey: str("SERPER_API_KEY"),
 
   // Sending safety
-  mailboxDailyLimitDefault: num("MAILBOX_DAILY_LIMIT", 35),
+  mailboxDailyLimitDefault: num("MAILBOX_DAILY_LIMIT", 4),
+  // Hard anti-spam ceiling — no mailbox may send more than this per day,
+  // regardless of per-mailbox or workspace settings. Raise only via env.
+  maxMailboxDailyLimit: Math.max(1, num("MAX_MAILBOX_DAILY_LIMIT", 4)),
   businessHoursStart: num("BUSINESS_HOURS_START", 9),
   businessHoursEnd: num("BUSINESS_HOURS_END", 17),
   businessTimezone: str("BUSINESS_TIMEZONE"),
