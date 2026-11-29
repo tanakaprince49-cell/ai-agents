@@ -1,6 +1,7 @@
 import { apiError, assertCronAccess, ok, readJson, unauthorized } from "@/lib/api";
 import { runDiscovery } from "@/lib/pipeline/discovery";
 import { ensureDefaultWorkspace, listWorkspaceIds } from "@/lib/workspace";
+import { db } from "@/lib/db";
 
 /** Long-running pipeline route — allow up to 60s on Vercel. */
 export const maxDuration = 60;
@@ -21,8 +22,10 @@ export async function POST(req: Request) {
   }
 }
 
-/** Vercel Cron entrypoint — Vercel attaches "Authorization: Bearer CRON_SECRET".
- *  Runs outside any user session, so it processes every workspace. */
+/** Vercel Cron entrypoint — the Full Auto daily scan. Runs outside any user
+ *  session. Only campaigns in AUTOPILOT mode are scanned; Review-first
+ *  campaigns are left untouched (their owners run discovery by hand). The
+ *  cascade handles the rest: verify -> score -> draft -> queued send. */
 export async function GET(req: Request) {
   if (!assertCronAccess(req)) return unauthorized();
   try {
@@ -30,7 +33,20 @@ export async function GET(req: Request) {
     const results = [];
     for (const id of ids) {
       try {
-        results.push({ workspaceId: id, summary: await runDiscovery(id) });
+        const campaign = await db.campaign.findFirst({
+          where: {
+            workspaceId: id,
+            status: { in: ["ACTIVE", "DRAFT"] },
+            approvalMode: "AUTOPILOT",
+          },
+          orderBy: { createdAt: "desc" },
+          select: { id: true },
+        });
+        if (!campaign) {
+          results.push({ workspaceId: id, skipped: "campaign is not in Full Auto" });
+          continue;
+        }
+        results.push({ workspaceId: id, summary: await runDiscovery(id, campaign.id) });
       } catch (err) {
         results.push({ workspaceId: id, error: err instanceof Error ? err.message : String(err) });
       }

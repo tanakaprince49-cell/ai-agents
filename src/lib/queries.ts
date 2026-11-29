@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { env } from "@/lib/env";
 import { getAiUsageToday } from "@/lib/ai/rate-limiter";
 import { getWorkspaceSettings, parseJsonField, type WorkspaceSettings } from "@/lib/workspace";
 import { LeadStatus, MessageDirection, MessageStatus } from "@/lib/enums";
@@ -62,7 +63,7 @@ export async function getDashboardStats(workspaceId: string): Promise<DashboardS
   const bounceTotal = mailboxes.reduce((acc, m) => acc + m.bounceCount, 0);
   const dailyCap = mailboxes
     .filter((m) => m.status === "ACTIVE")
-    .reduce((acc, m) => acc + m.dailyLimit, 0);
+    .reduce((acc, m) => acc + Math.min(m.dailyLimit, env.maxMailboxDailyLimit), 0);
 
   return {
     leads: { total, byStatus },
@@ -77,7 +78,7 @@ export async function getDashboardStats(workspaceId: string): Promise<DashboardS
       provider: m.provider,
       status: m.status,
       sentToday: m.sentToday,
-      dailyLimit: m.dailyLimit,
+      dailyLimit: Math.min(m.dailyLimit, env.maxMailboxDailyLimit),
       bounceCount: m.bounceCount,
       sentTotal: m.sentTotal,
     })),
@@ -260,7 +261,7 @@ export async function getSettingsPageData(workspaceId: string) {
       provider: m.provider,
       label: m.label,
       email: m.email,
-      dailyLimit: m.dailyLimit,
+      dailyLimit: Math.min(m.dailyLimit, env.maxMailboxDailyLimit),
       sentToday: m.sentToday,
       sentTotal: m.sentTotal,
       bounceCount: m.bounceCount,

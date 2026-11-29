@@ -24,7 +24,7 @@ export function getSafetyConfig(
   return {
     // Hard anti-spam ceiling: the effective cap is the LOWEST of the
     // per-mailbox value, the workspace setting, the env default, and the
-    // absolute max (4/day while a domain warms up).
+    // absolute max (3/day — safe from volume-based spam triggers).
     dailyLimit: Math.min(
       mailbox?.dailyLimit ?? Number.MAX_SAFE_INTEGER,
       settings.safety?.dailyLimit ?? Number.MAX_SAFE_INTEGER,

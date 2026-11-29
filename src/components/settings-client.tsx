@@ -902,7 +902,7 @@ export function SendingModeCard({
     {
       value: "AUTOPILOT" as const,
       title: "Full Auto",
-      desc: "gdeck drafts and sends by itself. Max 4/day, business hours, and bounce protection still apply.",
+      desc: "gdeck scans for new prospects every morning, drafts, and sends by itself. Max 3 emails/day, business hours, and bounce protection always apply.",
     },
   ];
 
