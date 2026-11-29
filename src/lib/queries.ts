@@ -11,7 +11,6 @@ export type DashboardStats = {
   dailyCap: number;
   bounceRate: number;
   hotAlertsOpen: number;
-  aiUsage: Awaited<ReturnType<typeof getAiUsageToday>>;
   mailboxes: {
     id: string;
     label: string;
@@ -35,7 +34,7 @@ export type DashboardStats = {
 
 export async function getDashboardStats(workspaceId: string): Promise<DashboardStats> {
   const dayStart = startOfLocalDay();
-  const [groupByStatus, sentToday, hotAlerts, mailboxes, campaign, workspace, aiUsage] =
+  const [groupByStatus, sentToday, hotAlerts, mailboxes, campaign, workspace] =
     await Promise.all([
       db.lead.groupBy({ by: ["status"], where: { workspaceId }, _count: { _all: true } }),
       db.outreachMessage.count({
@@ -50,7 +49,6 @@ export async function getDashboardStats(workspaceId: string): Promise<DashboardS
       db.mailbox.findMany({ where: { workspaceId }, orderBy: { createdAt: "asc" } }),
       db.campaign.findFirst({ where: { workspaceId }, orderBy: { createdAt: "desc" } }),
       db.workspace.findUniqueOrThrow({ where: { id: workspaceId } }),
-      getAiUsageToday(),
     ]);
 
   const byStatus: Record<string, number> = {};
@@ -72,7 +70,6 @@ export async function getDashboardStats(workspaceId: string): Promise<DashboardS
     dailyCap,
     bounceRate: sentTotal > 0 ? (bounceTotal / sentTotal) * 100 : 0,
     hotAlertsOpen: hotAlerts,
-    aiUsage,
     mailboxes: mailboxes.map((m) => ({
       id: m.id,
       label: m.label,

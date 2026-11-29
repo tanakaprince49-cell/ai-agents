@@ -188,62 +188,6 @@ export default async function DashboardPage() {
             />
           )}
         </GlassCardMotion>
-
-        <GlassCardMotion delay={0.22} hover={false} className="card flex flex-col justify-between p-6">
-          <div className="space-y-5">
-            <div>
-              <h2 className="font-display text-base font-semibold text-slate-900">
-                Delivery &amp; Capacity
-              </h2>
-              <p className="text-xs text-slate-500">Sender health across connected accounts</p>
-            </div>
-
-            <Meter
-              value={stats.aiUsage.requestsToday}
-              max={stats.aiUsage.rpdLimit}
-              tone={stats.aiUsage.requestsToday / stats.aiUsage.rpdLimit > 0.8 ? "amber" : "indigo"}
-              label="Daily reasoning requests"
-            />
-
-            <div className="space-y-3 border-t border-blue-100/80 pt-4">
-              {stats.mailboxes.length === 0 ? (
-                <Link
-                  href="/settings"
-                  className="glass-tint flex items-center justify-between gap-2 rounded-xl px-4 py-3 text-xs font-medium text-blue-700 transition-colors hover:bg-white"
-                >
-                  Connect your Gmail to start sending outreach — one click in Settings
-                  <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-                </Link>
-              ) : (
-                stats.mailboxes.map((m) => (
-                  <div key={m.id} className="glass-tint rounded-xl p-3.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="truncate text-xs font-semibold text-slate-900">{m.label}</p>
-                      <Badge tone={m.status === "ACTIVE" ? "emerald" : "amber"}>
-                        {m.status}
-                      </Badge>
-                    </div>
-                    <p className="mt-0.5 truncate text-[11px] text-slate-500">{m.email}</p>
-                    <div className="mt-2.5">
-                      <Meter
-                        value={m.sentToday}
-                        max={m.dailyLimit}
-                        tone={m.sentToday / m.dailyLimit > 0.8 ? "amber" : "indigo"}
-                      />
-                    </div>
-                    <p className="mt-1.5 font-mono text-[11px] tabular-nums text-slate-500">
-                      {m.sentToday}/{m.dailyLimit} today · {m.sentTotal} sent · {m.bounceCount} bounces
-                    </p>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-
-          <p className="mt-4 border-t border-blue-100/80 pt-3 font-mono text-[11px] tabular-nums text-slate-500">
-            Rate guard: {stats.aiUsage.requestsLastMinute}/{stats.aiUsage.rpmLimit} requests / min
-          </p>
-        </GlassCardMotion>
       </div>
     </AppShell>
   );
