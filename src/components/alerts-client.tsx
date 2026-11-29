@@ -146,7 +146,7 @@ export function AlertsClient({ alerts }: { alerts: AlertView[] }) {
                 ) : null}
               </div>
 
-              <div className="grid gap-5 px-5 py-5 lg:grid-cols-2">
+              <div className="grid grid-cols-1 gap-5 px-5 py-5 lg:grid-cols-2">
                 <div>
                   <p className="mb-2.5 text-xs font-semibold text-slate-700">
                     Conversation Thread

@@ -70,7 +70,7 @@ export default async function DashboardPage() {
         </GlassFadeIn>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           delay={0.03}
           label="Qualified Prospects"
@@ -115,7 +115,7 @@ export default async function DashboardPage() {
         />
       </div>
 
-      <div className="mt-6 grid gap-5 lg:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-3">
         <GlassCardMotion delay={0.18} hover={false} className="card p-6 lg:col-span-2">
           <div className="mb-5 flex items-center justify-between border-b border-blue-100/80 pb-4">
             <div>

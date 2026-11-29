@@ -121,7 +121,7 @@ export function LandingClient({ modelName }: { modelName: string }) {
 
       <main className="mx-auto max-w-6xl px-4 pb-20 pt-8 sm:px-6 sm:pt-10 lg:pt-14">
         {/* Hero Section */}
-        <section className="grid items-stretch gap-8 lg:grid-cols-12">
+        <section className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
           <motion.div
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
@@ -195,7 +195,7 @@ export function LandingClient({ modelName }: { modelName: string }) {
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.48, delay: 0.18, ease: EASE_LIQUID }}
-          className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+          className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
         >
           {[
             { value: "< 2 min", label: "From your URL to active buyer search queries" },
@@ -227,7 +227,7 @@ export function LandingClient({ modelName }: { modelName: string }) {
             </p>
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
             <motion.div
               whileHover={{ y: -3 }}
               transition={{ duration: 0.2, ease: EASE_LIQUID }}
@@ -387,7 +387,7 @@ export function LandingClient({ modelName }: { modelName: string }) {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.24, ease: EASE_LIQUID }}
-                className="grid gap-8 lg:grid-cols-12 lg:items-center"
+                className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center"
               >
                 <div className="lg:col-span-5">
                   <p className="font-mono text-xs font-medium text-blue-600">
@@ -429,7 +429,7 @@ export function LandingClient({ modelName }: { modelName: string }) {
         </section>
 
         {/* Deliverability & Conversion Footer CTA */}
-        <section id="deliverability" className="mt-20 grid gap-6 scroll-mt-24 lg:grid-cols-12">
+        <section id="deliverability" className="mt-20 grid grid-cols-1 gap-6 scroll-mt-24 lg:grid-cols-12">
           <div className="card p-6 sm:p-8 lg:col-span-7">
             <div className="mb-3 flex items-center gap-2 text-blue-600">
               <SlidersHorizontal className="h-4 w-4" />
@@ -438,7 +438,7 @@ export function LandingClient({ modelName }: { modelName: string }) {
             <h2 className="font-display text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
               Built-in protection so every campaign stays healthy
             </h2>
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
               {[
                 {
                   title: "Per-mailbox daily caps",

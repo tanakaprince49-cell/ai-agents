@@ -367,7 +367,7 @@ export function OnboardingWizard() {
                 Discovery searches for businesses in this market showing live buying signals.
               </p>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="label">Industry / niche</label>
                 <input
@@ -408,7 +408,7 @@ export function OnboardingWizard() {
                 Emails are signed by you and sent from a mailbox you connect in Settings.
               </p>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="label">Your first name (email sign-off)</label>
                 <input
@@ -431,7 +431,7 @@ export function OnboardingWizard() {
             </div>
             <div>
               <label className="label">Sending mode</label>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {(
                   [
                     {
@@ -558,7 +558,7 @@ export function OnboardingWizard() {
                   <h2 className="mb-4 font-display text-base font-semibold text-slate-900">
                     Ideal Customer Profile
                   </h2>
-                  <div className="grid gap-4 text-xs sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2">
                     <div className="glass-tint rounded-xl p-4">
                       <p className="mb-2 font-semibold text-slate-800">Target Industries</p>
                       <ul className="space-y-1 text-slate-600">

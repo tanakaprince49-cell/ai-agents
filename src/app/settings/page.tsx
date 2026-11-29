@@ -42,7 +42,7 @@ export default async function SettingsPage({
 
       <ProfileCard profile={data.profile} ownerEmail={data.owner.email} />
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-2">
+      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
         <div className="space-y-5">
           <MailboxManager mailboxes={data.mailboxes} googleConfigured={googleAuthConfigured()} />
           <SendingModeCard campaign={data.campaign} />

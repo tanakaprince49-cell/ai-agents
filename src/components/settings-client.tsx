@@ -199,7 +199,7 @@ export function MailboxManager({
 
       <ExpandablePanel open={showSmtp}>
         <div className="glass-tint mt-4 space-y-4 rounded-xl p-4">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="label">Display label</label>
               <input
@@ -231,7 +231,7 @@ export function MailboxManager({
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="label">SMTP host</label>
               <input
@@ -397,7 +397,7 @@ export function ProfileCard({
           </button>
         </div>
 
-        <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 min-w-0 flex-1 gap-3 sm:grid-cols-2">
           <div>
             <label className="label">Display name</label>
             <input
@@ -563,7 +563,7 @@ export function AlertChannelsForm({ channels }: { channels: Channels }) {
         Triggered immediately whenever a prospect replies with positive interest. Alert emails are
         delivered through your connected mailbox when no SMTP server is configured.
       </p>
-      <div className="grid gap-3.5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
         <div>
           <label className="label">Alert email address</label>
           <input
@@ -1017,7 +1017,7 @@ export function SendingModeCard({
       <p className="mt-1 text-xs leading-relaxed text-slate-500">
         How outreach leaves your mailbox for &ldquo;{campaign.businessName}&rdquo;.
       </p>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
         {options.map((opt) => {
           const active = mode === opt.value;
           return (
