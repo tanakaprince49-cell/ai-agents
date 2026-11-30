@@ -1,7 +1,7 @@
 import { OAuth2Client } from "google-auth-library";
 import { env } from "@/lib/env";
 import { parseJsonField } from "@/lib/utils";
-import { maskSecret } from "@/lib/crypto";
+import { maskSecret, decryptSecret } from "@/lib/crypto";
 import type { MailboxConfig } from "@/lib/mail/types";
 import { buildMime, fromBase64Url, generateMessageId, parseEmailAddress, toBase64Url } from "@/lib/mail/mime";
 import type { InboundReply, MailTransport, SendRequest, SendResult } from "@/lib/mail/types";
@@ -36,6 +36,11 @@ type GmailMessage = {
 
 export function resolveGmailConfig(rawConfig: unknown): MailboxConfig {
   const cfg = parseJsonField<MailboxConfig>(rawConfig, {});
+  // Secrets arrive AES-256-GCM-encrypted when rawConfig came straight from
+  // the database (pollReplies path). decryptSecret passes plaintext through,
+  // so this is idempotent for already-decrypted configs (withMailboxConfig).
+  const refreshToken = decryptSecret((cfg.refreshToken as string) ?? "");
+  const clientSecret = decryptSecret((cfg.clientSecret as string) ?? "");
   return {
     // Prefer the CURRENT env client creds: the stored copies go stale the
     // moment the Google OAuth client is rotated or its secret is reset, and
@@ -43,8 +48,8 @@ export function resolveGmailConfig(rawConfig: unknown): MailboxConfig {
     // The refresh token itself stays valid across secret resets for the
     // same client, so env-first self-heals without a reconnect.
     clientId: env.googleClientId || cfg.clientId || env.gmail.clientId,
-    clientSecret: env.googleClientSecret || cfg.clientSecret || env.gmail.clientSecret,
-    refreshToken: cfg.refreshToken || env.gmail.refreshToken,
+    clientSecret: env.googleClientSecret || clientSecret || env.gmail.clientSecret,
+    refreshToken: refreshToken || env.gmail.refreshToken,
     userEmail: cfg.userEmail || env.gmail.userEmail,
   };
 }
