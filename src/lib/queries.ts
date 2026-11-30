@@ -142,14 +142,22 @@ export type LeadRow = {
   } | null;
 };
 
-export async function getLeadsPageData(workspaceId: string, statusFilter?: string) {
-  const campaign = await db.campaign.findFirst({
+export async function getLeadsPageData(workspaceId: string, statusFilter?: string, campaignId?: string) {
+  const campaigns = await db.campaign.findMany({
     where: { workspaceId },
     orderBy: { createdAt: "desc" },
+    take: 20,
+    select: { id: true, businessName: true, status: true, approvalMode: true, lastDiscoveryAt: true },
   });
+  const campaign = campaignId
+    ? (campaigns.find((c) => c.id === campaignId) ?? campaigns[0] ?? null)
+    : (campaigns[0] ?? null);
 
   const where: Prisma.LeadWhereInput = {
     workspaceId,
+    // Only narrow to one campaign when the user explicitly picked one —
+    // the default view shows every campaign's pipeline together.
+    ...(campaignId && campaign ? { campaignId: campaign.id } : {}),
     ...(statusFilter && statusFilter !== "all"
       ? { status: statusFilter }
       : { status: { notIn: [LeadStatus.SUPPRESSED, LeadStatus.DISCARDED] } }),
@@ -208,6 +216,7 @@ export async function getLeadsPageData(workspaceId: string, statusFilter?: strin
           lastDiscoveryAt: campaign.lastDiscoveryAt?.toISOString() ?? null,
         }
       : null,
+    campaigns: campaigns.map((c) => ({ id: c.id, businessName: c.businessName })),
     leads: rows,
   };
 }

@@ -3,6 +3,7 @@ import { pollWorkspaceInbox } from "@/lib/inbox/poller";
 import { runDiscovery } from "@/lib/pipeline/discovery";
 import { processSendQueue } from "@/lib/pipeline/outreach";
 import { recordAgentRun } from "@/lib/agents/run-log";
+import { getWorkspaceSettings } from "@/lib/workspace";
 
 /**
  * Email Outreach agent — the pipeline worker. With `withDiscovery` (morning
@@ -14,17 +15,34 @@ export async function runEmailOutreachAgent(
   workspaceId: string,
   opts: { withDiscovery: boolean; perRunMax?: number; deadlineMs?: number },
 ) {
-  const campaign = opts.withDiscovery
-    ? await db.campaign.findFirst({
-        where: {
-          workspaceId,
-          status: { in: ["ACTIVE", "DRAFT"] },
-          approvalMode: "AUTOPILOT",
-        },
-        orderBy: { createdAt: "desc" },
-        select: { id: true },
-      })
-    : null;
+  // All Full Auto campaigns for this workspace. With several campaigns the
+  // morning scan rotates through them one per day (round-robin cursor) so
+  // Serper credit usage stays flat at 3/morning regardless of campaign count.
+  let campaign: { id: string } | null = null;
+  if (opts.withDiscovery) {
+    const ws = await db.workspace.findUniqueOrThrow({ where: { id: workspaceId } });
+    const settings = getWorkspaceSettings(ws);
+    const active = await db.campaign.findMany({
+      where: {
+        workspaceId,
+        status: { in: ["ACTIVE", "DRAFT"] },
+        approvalMode: "AUTOPILOT",
+      },
+      orderBy: { createdAt: "asc" },
+      select: { id: true },
+    });
+    if (active.length > 0) {
+      const cursor = (settings.campaignScanCursor ?? 0) % active.length;
+      campaign = active[cursor];
+      const nextCursor = (cursor + 1) % active.length;
+      if (nextCursor !== settings.campaignScanCursor) {
+        await db.workspace.update({
+          where: { id: workspaceId },
+          data: { settings: JSON.stringify({ ...settings, campaignScanCursor: nextCursor }) },
+        });
+      }
+    }
+  }
 
   // Sequential on purpose: discovery's autopilot kick already sends fresh
   // drafts — running the send queue at the same time risks two senders

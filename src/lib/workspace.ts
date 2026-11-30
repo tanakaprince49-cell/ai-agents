@@ -51,6 +51,10 @@ export type WorkspaceSettings = {
   schedulingLink?: string;
   /** Competitor names the Competitor Research agent scans every morning. */
   competitors?: string[];
+  /** Round-robin cursor — with multiple campaigns in Full Auto, the morning
+   *  run scans ONE campaign per day and rotates, so Serper credit usage stays
+   *  flat (3 credits/morning) no matter how many campaigns exist. */
+  campaignScanCursor?: number;
   /** Round-robin cursor — the agent scans max 3 competitors per morning and
    *  rotates through the list on later days to keep search credits flat. */
   competitorScanCursor?: number;

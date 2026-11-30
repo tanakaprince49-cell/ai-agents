@@ -29,14 +29,24 @@ const FILTERS: { key: string; label: string }[] = [
 export default async function LeadsPage({
   searchParams,
 }: {
-  searchParams?: { status?: string };
+  searchParams?: { status?: string; campaign?: string };
 }) {
   const ws = await ensureDefaultWorkspace();
   const status = searchParams?.status ?? "all";
+  const campaignId = searchParams?.campaign ?? "";
   const [data, mailboxCount] = await Promise.all([
-    getLeadsPageData(ws.id, status),
+    getLeadsPageData(ws.id, status, campaignId || undefined),
     db.mailbox.count({ where: { workspaceId: ws.id, status: "ACTIVE" } }),
   ]);
+
+  // Helper: keep the campaign selection when switching status filters.
+  const leadsHref = (statusKey: string, campKey: string) => {
+    const params = new URLSearchParams();
+    if (statusKey !== "all") params.set("status", statusKey);
+    if (campKey) params.set("campaign", campKey);
+    const qs = params.toString();
+    return qs ? `/leads?${qs}` : "/leads";
+  };
 
   return (
     <AppShell active="leads">
@@ -44,7 +54,7 @@ export default async function LeadsPage({
         title="Prospect & Approval Queue"
         description="Review verified buyers, inspect the exact signal that qualified them, and approve outreach before it sends."
         actions={
-          data.campaign ? (
+          data.campaign && (campaignId || data.campaigns.length <= 1) ? (
             <Badge tone={data.campaign.approvalMode === "APPROVAL" ? "amber" : "emerald"}>
               {data.campaign.approvalMode === "APPROVAL" ? "Approval mode" : "Autopilot active"}
             </Badge>
@@ -77,13 +87,41 @@ export default async function LeadsPage({
         </div>
       ) : null}
 
+      {data.campaigns.length > 1 ? (
+        <div className="glass-tint mb-3 inline-flex flex-wrap gap-1 rounded-xl p-1">
+          <Link
+            href={leadsHref(status, "")}
+            className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
+              !campaignId
+                ? "bg-white text-blue-700 shadow-sm"
+                : "text-slate-600 hover:bg-white/60 hover:text-slate-900"
+            }`}
+          >
+            All campaigns
+          </Link>
+          {data.campaigns.map((c) => (
+            <Link
+              key={c.id}
+              href={leadsHref(status, c.id)}
+              className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
+                campaignId === c.id
+                  ? "bg-white text-blue-700 shadow-sm"
+                  : "text-slate-600 hover:bg-white/60 hover:text-slate-900"
+              }`}
+            >
+              {c.businessName}
+            </Link>
+          ))}
+        </div>
+      ) : null}
+
       <div className="glass-tint mb-5 inline-flex flex-wrap gap-1 rounded-xl p-1">
         {FILTERS.map((f) => {
           const active = status === f.key;
           return (
             <Link
               key={f.key}
-              href={f.key === "all" ? "/leads" : `/leads?status=${f.key}`}
+              href={leadsHref(f.key, campaignId)}
               className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
                 active
                   ? "bg-white text-blue-700 shadow-sm"

@@ -10,12 +10,13 @@ import {
   Menu,
   Plus,
   SlidersHorizontal,
+  Target,
   Users,
   X,
 } from "lucide-react";
 import { EASE_LIQUID } from "@/components/motion-primitives";
 
-type NavKey = "dashboard" | "leads" | "alerts" | "settings" | "onboarding";
+type NavKey = "dashboard" | "leads" | "campaigns" | "alerts" | "settings" | "onboarding";
 
 const NAV_ITEMS: {
   href: string;
@@ -24,6 +25,7 @@ const NAV_ITEMS: {
 }[] = [
   { href: "/dashboard", label: "Command Center", key: "dashboard" },
   { href: "/leads", label: "Prospect Queue", key: "leads" },
+  { href: "/campaigns", label: "Campaigns", key: "campaigns" },
   { href: "/alerts", label: "Interested Buyers", key: "alerts" },
   { href: "/settings", label: "Settings & Billing", key: "settings" },
 ];
@@ -34,6 +36,8 @@ function NavIcon({ itemKey, className = "h-4 w-4" }: { itemKey: NavKey; classNam
       return <LayoutGrid className={className} />;
     case "leads":
       return <Users className={className} />;
+    case "campaigns":
+      return <Target className={className} />;
     case "alerts":
       return <Bell className={className} />;
     case "settings":
@@ -107,7 +111,7 @@ export function SidebarNav({
         })}
 
         <Link
-          href="/onboarding"
+          href="/campaigns"
           onClick={() => setMobileOpen(false)}
           className={`relative mt-2 flex items-center gap-2.5 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
             active === "onboarding"
