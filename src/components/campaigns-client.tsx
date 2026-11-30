@@ -411,7 +411,7 @@ function CampaignCard({ campaign }: { campaign: CampaignView }) {
         `${s.drafted ?? 0} drafted`,
       ];
       const perQuery = Array.isArray(s.queryStats) && s.queryStats.length
-        ? ` Queries: ${s.queryStats.map((q: { query: string; raw: number }) => `"${q.query}" → ${q.raw}`).join(", ")}.`
+        ? ` Queries: ${s.queryStats.map((q: { query: string; raw: number; error?: string }) => `"${q.query}" → ${q.error ? `ERROR (${q.error})` : q.raw}`).join(", ")}.`
         : "";
       setNote(`Scan complete — ${bits.join(" · ")}.${perQuery}`);
       router.refresh();

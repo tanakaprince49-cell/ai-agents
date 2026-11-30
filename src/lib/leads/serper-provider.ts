@@ -115,7 +115,7 @@ export class SerperLeadSearchProvider implements LeadSearchProvider {
     const queries = req.queries.slice(0, 3); // hard credit budget: 3 searches per scan
     let blockedAggregators = 0;
     let rawResults = 0;
-    const queryStats: { query: string; raw: number }[] = [];
+    const queryStats: { query: string; raw: number; error?: string }[] = [];
 
     for (const rawQuery of queries) {
       const query = rawQuery.includes("-site:")
@@ -129,13 +129,20 @@ export class SerperLeadSearchProvider implements LeadSearchProvider {
             "X-API-KEY": env.serperApiKey,
             "Content-Type": "application/json",
           },
-          // Serper charges 1 credit per QUERY, not per result — num:30 triples
-          // the candidate pool for the exact same credit cost as num:10.
-          body: JSON.stringify({ q: query, num: 30 }),
+          // 1 credit per query at num:10 (11+ results costs 2 credits — with
+          // job boards pre-excluded by the query operators, the top 10 are
+          // real businesses anyway).
+          body: JSON.stringify({ q: query, num: 10 }),
           signal: AbortSignal.timeout(15_000),
         });
         if (!res.ok) {
-          console.warn(`[serper] query failed (${res.status}): ${query}`);
+          const body = await res.text().catch(() => "");
+          console.warn(`[serper] query failed (${res.status}): ${query} — ${body.slice(0, 200)}`);
+          queryStats.push({
+            query: rawQuery,
+            raw: 0,
+            error: `HTTP ${res.status}${res.status === 403 ? " — Serper rejected the key (out of credits or invalid key)" : res.status === 429 ? " — rate limited" : ""}${body ? `: ${body.slice(0, 120)}` : ""}`,
+          });
           continue;
         }
         const json = (await res.json()) as { organic?: SerperOrganicResult[] };
@@ -144,6 +151,11 @@ export class SerperLeadSearchProvider implements LeadSearchProvider {
         queryStats.push({ query: rawQuery, raw: results.length });
       } catch (err) {
         console.warn(`[serper] query error for "${query}":`, err);
+        queryStats.push({
+          query: rawQuery,
+          raw: 0,
+          error: err instanceof Error ? err.message.slice(0, 120) : String(err).slice(0, 120),
+        });
         continue;
       }
 

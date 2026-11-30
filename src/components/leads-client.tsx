@@ -109,7 +109,7 @@ export function LeadsClient({
       if (s.quotaRemaining <= 0) parts.push("monthly quota reached");
       const detail = Array.isArray(s.notes) && s.notes.length ? ` — ${s.notes.join(" · ")}` : "";
       const perQuery = Array.isArray(s.queryStats) && s.queryStats.length
-        ? ` | Queries: ${s.queryStats.map((q: { query: string; raw: number }) => `"${q.query}" → ${q.raw} results`).join(", ")}`
+        ? ` | Queries: ${s.queryStats.map((q: { query: string; raw: number; error?: string }) => `"${q.query}" → ${q.error ? `ERROR (${q.error})` : `${q.raw} results`}`).join(", ")}`
         : "";
       setDiscoveryNote(parts.join(" · ") + detail + perQuery);
       router.refresh();

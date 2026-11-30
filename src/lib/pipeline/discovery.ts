@@ -92,6 +92,12 @@ export async function runDiscovery(
     limit: budget,
   });
   const candidates = search.candidates;
+  const queryErrors = search.queryStats.filter((q) => q.error);
+  if (queryErrors.length > 0) {
+    notes.push(
+      `Search provider error on ${queryErrors.length}/${search.queryStats.length} quer${search.queryStats.length === 1 ? "y" : "ies"}: ${queryErrors[0].error}`,
+    );
+  }
   if (search.blockedAggregators > 0) {
     notes.push(
       `${search.blockedAggregators} job-board/directory result${search.blockedAggregators === 1 ? "" : "s"} filtered out automatically.`,
