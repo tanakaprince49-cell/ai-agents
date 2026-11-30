@@ -45,9 +45,11 @@ const MESSAGE_STATUS_LABEL: Record<string, string> = {
 export function LeadsClient({
   leads,
   provider,
+  campaignId,
 }: {
   leads: LeadRow[];
   provider: string;
+  campaignId: string | null;
 }) {
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -87,7 +89,11 @@ export function LeadsClient({
     setDiscovering(true);
     setDiscoveryNote(null);
     try {
-      const res = await fetch("/api/discovery/run", { method: "POST" });
+      const res = await fetch("/api/discovery/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(campaignId ? { campaignId } : {}),
+      });
       const json = await res.json();
       if (!res.ok || !json.ok) throw new Error(json.error ?? "Discovery failed");
       const s = json.summary;
@@ -102,7 +108,10 @@ export function LeadsClient({
       if ((s.blockedAggregators ?? 0) > 0) parts.push(`${s.blockedAggregators} job-board results blocked`);
       if (s.quotaRemaining <= 0) parts.push("monthly quota reached");
       const detail = Array.isArray(s.notes) && s.notes.length ? ` — ${s.notes.join(" · ")}` : "";
-      setDiscoveryNote(parts.join(" · ") + detail);
+      const perQuery = Array.isArray(s.queryStats) && s.queryStats.length
+        ? ` | Queries: ${s.queryStats.map((q: { query: string; raw: number }) => `"${q.query}" → ${q.raw} results`).join(", ")}`
+        : "";
+      setDiscoveryNote(parts.join(" · ") + detail + perQuery);
       router.refresh();
     } catch (err) {
       setDiscoveryNote(err instanceof Error ? err.message : String(err));

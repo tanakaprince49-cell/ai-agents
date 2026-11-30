@@ -20,6 +20,8 @@ export type SearchResponse = {
   blockedAggregators: number;
   /** Raw organic results received across all queries. */
   rawResults: number;
+  /** Per-query visibility: what was searched and how many raw results came back. */
+  queryStats: { query: string; raw: number }[];
 };
 
 export interface LeadSearchProvider {

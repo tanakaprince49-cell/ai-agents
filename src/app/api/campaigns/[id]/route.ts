@@ -25,7 +25,6 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 
     const campaign = await db.campaign.findFirst({ where: { id: params.id, workspaceId: ws.id } });
     if (!campaign) throw new Error("Campaign not found");
-
     if (body.businessName !== undefined && !body.businessName.trim()) {
       throw new Error("Business name cannot be empty");
     }
@@ -53,6 +52,45 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       },
     });
     return ok({ campaign: updated });
+  } catch (err) {
+    return apiError(err);
+  }
+}
+
+/** Delete a campaign AND its entire pipeline: its prospects, their outreach
+ *  messages, and any reply alerts — all scoped to the owning workspace. */
+export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
+  try {
+    const ws = await ensureDefaultWorkspace();
+    const campaign = await db.campaign.findFirst({
+      where: { id: params.id, workspaceId: ws.id },
+      select: { id: true, businessName: true },
+    });
+    if (!campaign) throw new Error("Campaign not found");
+
+    const leadIds = (
+      await db.lead.findMany({
+        where: { campaignId: campaign.id, workspaceId: ws.id },
+        select: { id: true },
+      })
+    ).map((l) => l.id);
+
+    const [alerts, messages, leads] = await db.$transaction([
+      db.leadReplyAlert.deleteMany({
+        where: { workspaceId: ws.id, leadId: { in: leadIds } },
+      }),
+      db.outreachMessage.deleteMany({
+        where: { workspaceId: ws.id, campaignId: campaign.id },
+      }),
+      db.lead.deleteMany({
+        where: { workspaceId: ws.id, campaignId: campaign.id },
+      }),
+      db.campaign.delete({ where: { id: campaign.id } }),
+    ]);
+
+    return ok({
+      message: `Campaign "${campaign.businessName}" deleted with ${leads.count} prospect${leads.count === 1 ? "" : "s"}, ${messages.count} message${messages.count === 1 ? "" : "s"}, ${alerts.count} alert${alerts.count === 1 ? "" : "s"}.`,
+    });
   } catch (err) {
     return apiError(err);
   }

@@ -10,6 +10,7 @@ import {
   Play,
   Plus,
   RefreshCw,
+  Trash2,
   X,
   Zap,
 } from "lucide-react";
@@ -409,7 +410,28 @@ function CampaignCard({ campaign }: { campaign: CampaignView }) {
         `${s.qualified ?? 0} qualified`,
         `${s.drafted ?? 0} drafted`,
       ];
-      setNote(`Scan complete — ${bits.join(" · ")}.`);
+      const perQuery = Array.isArray(s.queryStats) && s.queryStats.length
+        ? ` Queries: ${s.queryStats.map((q: { query: string; raw: number }) => `"${q.query}" → ${q.raw}`).join(", ")}.`
+        : "";
+      setNote(`Scan complete — ${bits.join(" · ")}.${perQuery}`);
+      router.refresh();
+    }
+  };
+
+  const remove = async () => {
+    if (
+      !window.confirm(
+        `Permanently delete "${campaign.businessName}"?\n\nThis removes the campaign, all its prospects, their emails, and alerts — forever. This cannot be undone.`,
+      )
+    ) {
+      return;
+    }
+    const json = await call(
+      () => fetch(`/api/campaigns/${campaign.id}`, { method: "DELETE" }),
+      "Delete failed",
+    );
+    if (json) {
+      setNote(json.message ?? "Campaign deleted.");
       router.refresh();
     }
   };
@@ -492,6 +514,15 @@ function CampaignCard({ campaign }: { campaign: CampaignView }) {
           >
             {paused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
             {paused ? "Resume" : "Pause"}
+          </button>
+          <button
+            className="btn-danger !px-2.5 !py-1 text-[11px]"
+            onClick={remove}
+            disabled={busy}
+            title="Delete this campaign and all its prospects"
+          >
+            <Trash2 className="h-3 w-3" />
+            Delete
           </button>
         </div>
       </div>
@@ -594,7 +625,7 @@ export function CampaignsClient({ campaigns }: { campaigns: CampaignView[] }) {
         <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-slate-400">
           <ChevronDown className="mt-0.5 h-3 w-3 shrink-0" />
           Pausing a campaign stops its sends and scans instantly; its prospects stay saved.
-          Deleting a campaign is not supported yet — pause it instead.
+          Deleting removes the campaign and its prospects permanently.
         </p>
       ) : null}
     </div>

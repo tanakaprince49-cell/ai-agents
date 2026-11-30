@@ -115,6 +115,7 @@ export class SerperLeadSearchProvider implements LeadSearchProvider {
     const queries = req.queries.slice(0, 3); // hard credit budget: 3 searches per scan
     let blockedAggregators = 0;
     let rawResults = 0;
+    const queryStats: { query: string; raw: number }[] = [];
 
     for (const rawQuery of queries) {
       const query = rawQuery.includes("-site:")
@@ -140,6 +141,7 @@ export class SerperLeadSearchProvider implements LeadSearchProvider {
         const json = (await res.json()) as { organic?: SerperOrganicResult[] };
         results = json.organic ?? [];
         rawResults += results.length;
+        queryStats.push({ query: rawQuery, raw: results.length });
       } catch (err) {
         console.warn(`[serper] query error for "${query}":`, err);
         continue;
@@ -169,6 +171,7 @@ export class SerperLeadSearchProvider implements LeadSearchProvider {
       candidates: Array.from(candidates.values()).slice(0, req.limit),
       blockedAggregators,
       rawResults,
+      queryStats,
     };
   }
 }

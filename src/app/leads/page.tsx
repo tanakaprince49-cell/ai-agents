@@ -134,7 +134,7 @@ export default async function LeadsPage({
         })}
       </div>
 
-      <LeadsClient leads={data.leads} provider={leadSearchProviderName()} />
+      <LeadsClient leads={data.leads} provider={leadSearchProviderName()} campaignId={campaignId || null} />
     </AppShell>
   );
 }

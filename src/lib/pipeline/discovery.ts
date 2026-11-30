@@ -22,6 +22,7 @@ export type DiscoverySummary = {
   drafted: number;
   quotaRemaining: number;
   notes: string[];
+  queryStats: { query: string; raw: number }[];
 };
 
 const MAX_PER_RUN = 10;
@@ -61,12 +62,31 @@ export async function runDiscovery(
       drafted: 0,
       quotaRemaining: 0,
       notes: [`Monthly lead quota reached (${ws.leadsUsedThisMonth}/${ws.monthlyLeadQuota}). The quota resets automatically at the start of each month.`],
+      queryStats: [],
     };
   }
 
   // 1. Search
+  const fallbackQuery = `${campaign.niche ?? ""} ${campaign.location ?? ""}`.trim();
+  const effectiveQueries = queries.length ? queries : fallbackQuery ? [fallbackQuery] : [];
+  if (effectiveQueries.length === 0) {
+    return {
+      provider: provider.name,
+      candidatesFound: 0,
+      blockedAggregators: 0,
+      duplicatesSkipped: 0,
+      noEmailDropped: 0,
+      scored: 0,
+      qualified: 0,
+      verified: 0,
+      drafted: 0,
+      quotaRemaining,
+      notes: ["This campaign has no search queries and no niche/location to fall back on — add search queries in Campaigns → Edit."],
+      queryStats: [],
+    };
+  }
   const search = await provider.search({
-    queries: queries.length ? queries : [`${campaign.niche ?? ""} ${campaign.location ?? ""}`.trim()],
+    queries: effectiveQueries,
     location: campaign.location ?? "",
     niche: campaign.niche ?? "",
     limit: budget,
@@ -119,6 +139,7 @@ export async function runDiscovery(
       verified: 0,
       drafted: 0,
       quotaRemaining,
+      queryStats: search.queryStats,
       notes: duplicatesSkipped > 0 ? [`${duplicatesSkipped} duplicates/suppressed skipped — all results already known.`] : ["No new candidates found this run."],
     };
   }
@@ -278,6 +299,7 @@ export async function runDiscovery(
     verified: verification.verified + verification.risky,
     drafted,
     quotaRemaining: Math.max(0, quotaRemaining - createdIds.length),
+    queryStats: search.queryStats,
     notes: notes.slice(0, 5),
   };
 }
