@@ -30,9 +30,11 @@ type Channels = {
 export function MailboxManager({
   mailboxes,
   googleConfigured,
+  maxDailyLimit,
 }: {
   mailboxes: MailboxView[];
   googleConfigured: boolean;
+  maxDailyLimit: number;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -40,7 +42,7 @@ export function MailboxManager({
   const [showSmtp, setShowSmtp] = useState(false);
   const [label, setLabel] = useState("");
   const [email, setEmail] = useState("");
-  const [dailyLimit, setDailyLimit] = useState(4);
+  const [dailyLimit, setDailyLimit] = useState(3);
   const [config, setConfig] = useState<Record<string, string>>({});
 
   const call = async (url: string, body: unknown) => {
@@ -224,7 +226,7 @@ export function MailboxManager({
                 className="input font-mono tabular-nums"
                 type="number"
                 min={1}
-                max={200}
+                max={maxDailyLimit}
                 value={dailyLimit}
                 onChange={(e) => setDailyLimit(Number(e.target.value))}
               />
@@ -974,6 +976,139 @@ export function TestOutreachCard() {
   );
 }
 
+/** Daily send limit — user-selectable 1..max with deliverability warnings. */
+export function DailySendLimitCard({
+  current,
+  max,
+  sentToday,
+}: {
+  current: number;
+  max: number;
+  sentToday: number;
+}) {
+  const router = useRouter();
+  const [value, setValue] = useState(current);
+  const [ack, setAck] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+
+  const dirty = value !== current;
+  const needsAck = value > 5 && dirty;
+  const risk: "safe" | "elevated" | "high" = value <= 5 ? "safe" : value <= 10 ? "elevated" : "high";
+
+  const riskMeta = {
+    safe: {
+      badge: "emerald" as const,
+      label: "Safe zone",
+      tone: "border-emerald-200 bg-emerald-50/80 text-emerald-800",
+      text: "1–5 cold emails/day almost never triggers spam filters. This is what we recommend for healthy long-term deliverability — slow, human, consistent.",
+    },
+    elevated: {
+      badge: "amber" as const,
+      label: "Elevated spam risk",
+      tone: "border-amber-200 bg-amber-50/80 text-amber-800",
+      text: "Above 5/day, Gmail and Outlook start scrutinizing your sending pattern. Expect a growing share of messages to land in spam — especially from a mailbox that isn't months old and warmed up.",
+    },
+    high: {
+      badge: "rose" as const,
+      label: "High spam risk",
+      tone: "border-rose-200 bg-rose-50/80 text-rose-800",
+      text: "11–15 cold emails/day from one inbox is a classic spammer pattern. Likely consequences: most messages land in spam, Gmail throttles or temporarily locks your account, and your address reputation can be permanently damaged — hurting even your normal business email. If you go this high, warm up gradually (start at 5, add 1–2 every few days).",
+    },
+  }[risk];
+
+  const save = async () => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ safety: { dailyLimit: value } }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json.error ?? "Save failed");
+      setAck(false);
+      setNote(`Daily limit set to ${value} email${value === 1 ? "" : "s"}/day across all your mailboxes.`);
+      router.refresh();
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="card p-6">
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <h3 className="text-base font-extrabold tracking-tight text-slate-900">
+          Daily send limit
+        </h3>
+        <Badge tone={riskMeta.badge}>{riskMeta.label}</Badge>
+      </div>
+      <p className="text-xs leading-relaxed text-slate-500">
+        The most outreach emails gdeck will send per day, spread across business hours with
+        human-like pauses. Sent today:{" "}
+        <span className="font-semibold tabular-nums text-slate-700">
+          {sentToday}/{current}
+        </span>
+      </p>
+
+      <div className="mt-4 flex items-center gap-4">
+        <input
+          type="range"
+          min={1}
+          max={max}
+          step={1}
+          value={value}
+          onChange={(e) => setValue(Number(e.target.value))}
+          className="h-2 flex-1 cursor-pointer accent-blue-600"
+          aria-label="Daily send limit"
+        />
+        <span className="w-24 shrink-0 rounded-lg border border-blue-100 bg-white px-2 py-1.5 text-center font-mono text-sm font-bold tabular-nums text-slate-900">
+          {value} / day
+        </span>
+      </div>
+      <div className="mt-1.5 flex justify-between text-[10px] font-medium text-slate-400">
+        <span>1</span>
+        <span className={value <= 5 ? "text-emerald-600" : ""}>≤5 recommended</span>
+        <span>{max} max</span>
+      </div>
+
+      <div className={`mt-3 rounded-xl border px-3.5 py-3 text-xs leading-relaxed ${riskMeta.tone}`}>
+        <span className="font-bold">{risk === "safe" ? "✓ " : risk === "elevated" ? "⚠ " : "⛔ "}</span>
+        {riskMeta.text}
+      </div>
+
+      {needsAck ? (
+        <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-3">
+          <input
+            type="checkbox"
+            checked={ack}
+            onChange={(e) => setAck(e.target.checked)}
+            className="mt-0.5 h-4 w-4 shrink-0 accent-blue-600"
+          />
+          <span className="text-xs leading-relaxed text-slate-700">
+            I understand that sending more than 5 cold emails per day can damage my sender
+            reputation and deliverability, and I accept that risk.
+          </span>
+        </label>
+      ) : null}
+
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <button
+          className="btn-primary text-xs"
+          onClick={save}
+          disabled={busy || !dirty || (needsAck && !ack)}
+        >
+          {busy ? "Saving…" : "Save Daily Limit"}
+        </button>
+        {note ? <span className="text-xs font-medium text-blue-700">{note}</span> : null}
+      </div>
+    </div>
+  );
+}
+
 export function SendingModeCard({
   campaign,
 }: {
@@ -1021,7 +1156,7 @@ export function SendingModeCard({
     {
       value: "AUTOPILOT" as const,
       title: "Full Auto",
-      desc: "gdeck scans for new prospects every morning, drafts, and sends by itself. Max 3 emails/day, business hours, and bounce protection always apply.",
+      desc: "gdeck scans for new prospects every morning, drafts, and sends by itself. Your daily send limit, business hours, and bounce protection always apply.",
     },
   ];
 

@@ -80,7 +80,10 @@ export async function POST(req: Request) {
         provider,
         label: body.label || `${provider.toLowerCase()} mailbox`,
         email,
-        dailyLimit: body.dailyLimit ?? env.mailboxDailyLimitDefault,
+        dailyLimit: Math.min(
+          Math.max(1, Math.round(Number(body.dailyLimit ?? env.mailboxDailyLimitDefault)) || env.mailboxDailyLimitDefault),
+          env.maxMailboxDailyLimit,
+        ),
         config: JSON.stringify(encryptConfig(body.config)),
         status: "ACTIVE",
       },

@@ -91,7 +91,8 @@ export async function draftForLeads(
   // queued for the next send window.
   if (created.length > 0 && campaign.approvalMode !== "APPROVAL") {
     try {
-      await processSendQueue(workspaceId);
+      // Time-boxed: whatever doesn't fit stays queued for the next cron run.
+      await processSendQueue(workspaceId, { deadlineMs: Date.now() + 45_000 });
     } catch (err) {
       console.warn("[outreach] autopilot send kick skipped:", err instanceof Error ? err.message : err);
     }
@@ -136,7 +137,7 @@ export type SendSummary = {
 
 export async function processSendQueue(
   workspaceId: string,
-  opts: { messageId?: string; perRunMax?: number } = {},
+  opts: { messageId?: string; perRunMax?: number; deadlineMs?: number } = {},
 ): Promise<SendSummary> {
   const ws = await db.workspace.findUniqueOrThrow({ where: { id: workspaceId } });
   const summary: SendSummary = {
@@ -196,11 +197,17 @@ export async function processSendQueue(
     const cfg = getSafetyConfig(ws, mailbox);
     // Per-run pacing budget: the spacing gate (60–150 min between sends)
     // would otherwise cap a 2-cron day at 2 sends. Each run may send up to
-    // perRunMax messages back-to-back with a short randomized pause; the
-    // next cron tick handles the rest. Daily cap, business hours, and the
-    // bounce guard still apply to EVERY send.
-    const perRunMax = Math.max(1, opts.perRunMax ?? 2);
+    // half the user's daily limit back-to-back with short randomized pauses;
+    // the next cron tick handles the rest. Daily cap, business hours, and
+    // the bounce guard still apply to EVERY send.
+    const perRunMax = Math.max(
+      1,
+      Math.min(opts.perRunMax ?? Number.MAX_SAFE_INTEGER, Math.ceil(cfg.dailyLimit / 2)),
+    );
     let sentThisRun = 0;
+    // Tighter in-run pauses when the user runs a high daily limit, so the
+    // run still fits inside the function time budget.
+    const [jitterMinS, jitterMaxS] = perRunMax > 4 ? [4, 10] : [8, 20];
 
     for (const message of messages) {
       const lead = message.lead;
@@ -238,6 +245,15 @@ export async function processSendQueue(
         continue;
       }
 
+      // Time budget: stop cleanly before the platform kills the function —
+      // anything left simply stays queued for the next run.
+      if (opts.deadlineMs && Date.now() > opts.deadlineMs) {
+        summary.skipped++;
+        summary.skippedReasons["Run time budget — next run picks it up"] =
+          (summary.skippedReasons["Run time budget — next run picks it up"] ?? 0) + 1;
+        continue;
+      }
+
       const gate = await checkCanSendNow(
         await db.mailbox.findUniqueOrThrow({ where: { id: mailboxId } }),
         ws,
@@ -256,7 +272,7 @@ export async function processSendQueue(
       // in the same second — keeps the pattern human without stalling the day.
       if (sentThisRun > 0) {
         const { randInt, sleep } = await import("@/lib/utils");
-        await sleep(randInt(8, 20) * 1000);
+        await sleep(randInt(jitterMinS, jitterMaxS) * 1000);
       }
 
       summary.attempted++;

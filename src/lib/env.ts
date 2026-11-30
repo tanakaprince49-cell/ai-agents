@@ -40,11 +40,14 @@ export const env = {
   serperApiKey: str("SERPER_API_KEY"),
 
   // Sending safety
+  // Safe recommended default — used only when the user hasn't chosen a
+  // daily limit in Settings. 3/day is safe from volume-based spam triggers
+  // even on a fresh Gmail mailbox.
   mailboxDailyLimitDefault: num("MAILBOX_DAILY_LIMIT", 3),
   // Hard anti-spam ceiling — no mailbox may send more than this per day,
   // regardless of per-mailbox or workspace settings. Raise only via env.
-  // 3/day is safe from volume-based spam triggers even on fresh Gmail.
-  maxMailboxDailyLimit: Math.max(1, num("MAX_MAILBOX_DAILY_LIMIT", 3)),
+  // Users may self-select 1–15 in Settings; 15 is the absolute max.
+  maxMailboxDailyLimit: Math.max(1, num("MAX_MAILBOX_DAILY_LIMIT", 15)),
   businessHoursStart: num("BUSINESS_HOURS_START", 9),
   businessHoursEnd: num("BUSINESS_HOURS_END", 17),
   businessTimezone: str("BUSINESS_TIMEZONE"),

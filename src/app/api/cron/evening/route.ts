@@ -14,13 +14,16 @@ export const maxDuration = 60;
  */
 export async function GET(req: Request) {
   if (!assertCronAccess(req)) return unauthorized();
+  // Hard stop for the send loop so a big queue can never blow the 60s
+  // function budget — leftovers stay queued for the next run.
+  const deadlineMs = Date.now() + 52_000;
   try {
     const ids = await listWorkspaceIds();
     const results = [];
     for (const id of ids) {
       const r: Record<string, unknown> = { workspaceId: id };
       try {
-        const o = await runEmailOutreachAgent(id, { withDiscovery: false, perRunMax: 3 });
+        const o = await runEmailOutreachAgent(id, { withDiscovery: false, deadlineMs });
         const summary = await runEveningSummary(id);
         r.outreach = { sent: o.sends?.sent ?? 0, replies: o.replies?.matched ?? 0 };
         r.summary = summary.summary;

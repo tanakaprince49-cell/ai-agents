@@ -17,6 +17,10 @@ export const maxDuration = 60;
  */
 export async function GET(req: Request) {
   if (!assertCronAccess(req)) return unauthorized();
+  // Hard stop for the send loop: the morning route also runs the planner and
+  // competitor scan first, so outreach gets whatever is left of the 60s
+  // function budget minus a safety margin.
+  const deadlineMs = Date.now() + 52_000;
   try {
     const ids = await listWorkspaceIds();
     const results = [];
@@ -26,7 +30,7 @@ export async function GET(req: Request) {
         // Sequential on purpose: agents share the workspace run log.
         const plan = await runMorningPlan(id);
         const competitors = await runCompetitorResearch(id);
-        const outreach = await runEmailOutreachAgent(id, { withDiscovery: true, perRunMax: 2 });
+        const outreach = await runEmailOutreachAgent(id, { withDiscovery: true, deadlineMs });
         r.plan = plan.summary;
         r.competitorsTracked = competitors.tracked;
         r.outreach = {

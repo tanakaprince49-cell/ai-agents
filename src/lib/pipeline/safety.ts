@@ -22,13 +22,12 @@ export function getSafetyConfig(
 ): SafetyConfig {
   const settings = workspace ? getWorkspaceSettings(workspace) : {};
   return {
-    // Hard anti-spam ceiling: the effective cap is the LOWEST of the
-    // per-mailbox value, the workspace setting, the env default, and the
-    // absolute max (3/day — safe from volume-based spam triggers).
+    // Effective cap = LOWEST of: per-mailbox value, the user's chosen
+    // workspace limit (Settings → Daily send limit, falling back to the
+    // safe env default when never chosen), and the absolute env ceiling.
     dailyLimit: Math.min(
       mailbox?.dailyLimit ?? Number.MAX_SAFE_INTEGER,
-      settings.safety?.dailyLimit ?? Number.MAX_SAFE_INTEGER,
-      env.mailboxDailyLimitDefault,
+      settings.safety?.dailyLimit ?? env.mailboxDailyLimitDefault,
       env.maxMailboxDailyLimit,
     ),
     startHour: settings.safety?.businessHoursStart ?? env.businessHoursStart,

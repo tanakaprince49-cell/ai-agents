@@ -11,7 +11,7 @@ const SITE_URL = "https://www.gdeck.org";
 export const metadata: Metadata = {
   title: "gdeck — Turn Buying Signals Into Booked Sales Conversations",
   description:
-    "gdeck's AI sales agent scans the web daily for businesses showing live buying signals, verifies decision-maker emails, drafts and sends short personalized outreach from your own inbox (max 3/day for deliverability), and alerts you within seconds when a buyer replies. Free plan — sign in with Google.",
+    "gdeck's AI sales agent scans the web daily for businesses showing live buying signals, verifies decision-maker emails, drafts and sends short personalized outreach from your own inbox (safe daily caps for deliverability), and alerts you within seconds when a buyer replies. Free plan — sign in with Google.",
   alternates: { canonical: "/" },
 };
 
@@ -50,7 +50,7 @@ const jsonLd = {
       featureList: [
         "Daily prospect discovery from live buying signals",
         "Email verification before every send",
-        "AI-drafted personalized outreach (max 3 emails/day)",
+        "AI-drafted personalized outreach with safe daily send limits",
         "Instant buyer-reply alerts",
         "Full Auto and Review-first sending modes",
         "Daily competitor research",

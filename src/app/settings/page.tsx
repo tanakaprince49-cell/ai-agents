@@ -5,7 +5,7 @@ import { getSettingsPageData } from "@/lib/queries";
 import { ensureDefaultWorkspace } from "@/lib/workspace";
 import { env } from "@/lib/env";
 import { googleAuthConfigured } from "@/lib/session";
-import { AlertChannelsForm, CompetitorsCard, DangerZone, MailboxManager, ProfileCard, SchedulingCard, SendingModeCard, TestOutreachCard } from "@/components/settings-client";
+import { AlertChannelsForm, CompetitorsCard, DailySendLimitCard, DangerZone, MailboxManager, ProfileCard, SchedulingCard, SendingModeCard, TestOutreachCard } from "@/components/settings-client";
 
 export const metadata: Metadata = {
   title: "Settings",
@@ -50,8 +50,16 @@ export default async function SettingsPage({
 
       <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
         <div className="space-y-5">
-          <MailboxManager mailboxes={data.mailboxes} googleConfigured={googleAuthConfigured()} />
+          <MailboxManager mailboxes={data.mailboxes} googleConfigured={googleAuthConfigured()} maxDailyLimit={env.maxMailboxDailyLimit} />
           <SendingModeCard campaign={data.campaign} />
+          <DailySendLimitCard
+            current={Math.min(
+              data.settings.safety.dailyLimit ?? env.mailboxDailyLimitDefault,
+              env.maxMailboxDailyLimit,
+            )}
+            max={env.maxMailboxDailyLimit}
+            sentToday={data.mailboxes.reduce((acc, m) => acc + m.sentToday, 0)}
+          />
         </div>
 
         <div className="space-y-5">

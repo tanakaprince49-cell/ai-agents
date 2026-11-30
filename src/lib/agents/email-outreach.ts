@@ -7,12 +7,12 @@ import { recordAgentRun } from "@/lib/agents/run-log";
 /**
  * Email Outreach agent — the pipeline worker. With `withDiscovery` (morning
  * run) it scans for fresh prospects first — Full Auto campaigns only — then
- * processes the send queue inside the safety gates (max 3/day, business
- * hours, bounce guard) and ingests any new replies.
+ * processes the send queue inside the safety gates (the user's daily limit,
+ * business hours, bounce guard) and ingests any new replies.
  */
 export async function runEmailOutreachAgent(
   workspaceId: string,
-  opts: { withDiscovery: boolean; perRunMax?: number },
+  opts: { withDiscovery: boolean; perRunMax?: number; deadlineMs?: number },
 ) {
   const campaign = opts.withDiscovery
     ? await db.campaign.findFirst({
@@ -28,7 +28,7 @@ export async function runEmailOutreachAgent(
 
   const [discovery, sends, replies] = await Promise.allSettled([
     campaign ? runDiscovery(workspaceId, campaign.id) : Promise.resolve(null),
-    processSendQueue(workspaceId, { perRunMax: opts.perRunMax }),
+    processSendQueue(workspaceId, { perRunMax: opts.perRunMax, deadlineMs: opts.deadlineMs }),
     pollWorkspaceInbox(workspaceId),
   ]);
 
