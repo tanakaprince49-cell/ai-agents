@@ -2,7 +2,7 @@ import { CampaignStatus, LeadStatus } from "@/lib/enums";
 import { scoreProspects } from "@/lib/ai";
 import { env } from "@/lib/env";
 import { getLeadSearchProvider } from "@/lib/leads/provider";
-import { pickBestEmail, scrapeSite } from "@/lib/leads/scraper";
+import { pickBestEmail, scrapeSite, type SiteProfile } from "@/lib/leads/scraper";
 import { runVerificationForLeads } from "@/lib/verify/verify";
 import { draftForLeads } from "@/lib/pipeline/outreach";
 import { db } from "@/lib/db";
@@ -109,31 +109,35 @@ export async function runDiscovery(
     };
   }
 
-  // 3. Scrape each candidate site for evidence + contact emails
-  const profiles = await Promise.all(
-    toProcess.map(async (c) => {
-      const profile = await scrapeSite(c.sourceUrl).catch(() => null);
-      return { candidate: c, profile };
-    }),
-  );
-
-  // 3b. HARD GATE: only prospects with a real email address continue.
-  // Results without any email are dropped BEFORE scoring — they never
-  // become leads, never enter the queue, and never consume quota.
+  // 3. Scrape candidates in waves and STOP as soon as enough prospects WITH
+  // a real email are collected — email is the hard gate (no email, no lead),
+  // so we keep pulling from the search pool until the batch is full of
+  // contactable prospects instead of scraping a fixed 10 and hoping.
+  const SCRAPE_WAVE = 8; // parallel fetches per wave
+  const SCRAPE_MAX = 24; // absolute ceiling on site fetches per run
+  const profileByDomain = new Map<string, SiteProfile | null>();
   let noEmailDropped = 0;
-  const withEmail: {
-    candidate: (typeof toProcess)[number];
-    email: string;
-  }[] = [];
-  for (const p of profiles) {
-    const email =
-      p.candidate.email ??
-      (p.profile?.emails.length ? pickBestEmail(p.profile.emails) : null);
-    if (!email) {
-      noEmailDropped++;
-      continue;
+  const withEmail: { candidate: (typeof fresh)[number]; email: string }[] = [];
+
+  const scrapePool = fresh.slice(0, Math.max(SCRAPE_MAX, budget));
+  for (let start = 0; start < scrapePool.length && withEmail.length < budget; start += SCRAPE_WAVE) {
+    const wave = scrapePool.slice(start, start + SCRAPE_WAVE);
+    const results = await Promise.all(
+      wave.map(async (c) => ({
+        c,
+        profile: await scrapeSite(c.sourceUrl).catch(() => null),
+      })),
+    );
+    for (const { c, profile } of results) {
+      profileByDomain.set(c.domain, profile);
+      const email =
+        c.email ?? (profile?.emails.length ? pickBestEmail(profile.emails) : null);
+      if (!email) {
+        noEmailDropped++;
+        continue;
+      }
+      withEmail.push({ candidate: c, email });
     }
-    withEmail.push({ candidate: p.candidate, email });
   }
   if (noEmailDropped > 0) {
     notes.push(
@@ -185,7 +189,7 @@ export async function runDiscovery(
   // 5. Save qualified leads
   const createdIds: string[] = [];
   for (const item of scored) {
-    const profile = profiles.find((p) => p.candidate.domain === item.candidate.domain)?.profile;
+    const profile = profileByDomain.get(item.candidate.domain) ?? null;
     try {
       const lead = await db.lead.create({
         data: {
@@ -227,12 +231,13 @@ export async function runDiscovery(
     ? await runVerificationForLeads(workspaceId, createdIds)
     : { verified: 0, risky: 0, invalid: 0, suppressed: 0 };
 
-  // 7. Auto-draft emails for verified leads (Stage 3 prep)
+  // 7. Auto-draft emails for sendable leads (Stage 3 prep) — VALID plus
+  // RISKY role-based addresses (the send gate accepts both).
   const draftable = await db.lead.findMany({
     where: {
       id: { in: createdIds },
       workspaceId,
-      verificationStatus: "VALID",
+      verificationStatus: { in: ["VALID", "RISKY"] },
     },
     take: 5,
   });

@@ -19,6 +19,9 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     switch (body.action) {
       case "draft": {
         if (!lead.campaignId) throw new Error("Lead has no campaign");
+        if (["INVALID", "SUPPRESSED"].includes(lead.verificationStatus)) {
+          throw new Error(`Cannot draft — verification is ${lead.verificationStatus.toLowerCase()}`);
+        }
         const created = await draftForLeads(ws.id, lead.campaignId, [lead.id]);
         if (created.length === 0) throw new Error("Draft not created (lead may already have outreach)");
         return ok({ message: "AI draft created", leadId: lead.id });

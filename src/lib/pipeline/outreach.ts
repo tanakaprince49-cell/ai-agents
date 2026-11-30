@@ -91,8 +91,9 @@ export async function draftForLeads(
   // queued for the next send window.
   if (created.length > 0 && campaign.approvalMode !== "APPROVAL") {
     try {
-      // Time-boxed: whatever doesn't fit stays queued for the next cron run.
-      await processSendQueue(workspaceId, { deadlineMs: Date.now() + 45_000 });
+      // Time-boxed tightly: whatever doesn't fit stays queued for the next
+      // run. Short enough to finish inside the calling route's budget.
+      await processSendQueue(workspaceId, { deadlineMs: Date.now() + 25_000 });
     } catch (err) {
       console.warn("[outreach] autopilot send kick skipped:", err instanceof Error ? err.message : err);
     }
@@ -225,7 +226,11 @@ export async function processSendQueue(
         summary.skippedReasons["Campaign not active"] = (summary.skippedReasons["Campaign not active"] ?? 0) + 1;
         continue;
       }
-      const sendable = lead.verificationStatus === "VALID";
+      // VALID sends; RISKY (role-based addresses like info@/hello@) also
+      // sends — for small businesses a role address is often the ONLY way in.
+      // MX records are already verified and the bounce guard stays armed.
+      // Only INVALID/SUPPRESSED never send.
+      const sendable = lead.verificationStatus === "VALID" || lead.verificationStatus === "RISKY";
       if (!sendable) {
         summary.skipped++;
         summary.skippedReasons[`Verification ${lead.verificationStatus}`] =

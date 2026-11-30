@@ -26,11 +26,18 @@ export async function runEmailOutreachAgent(
       })
     : null;
 
-  const [discovery, sends, replies] = await Promise.allSettled([
+  // Sequential on purpose: discovery's autopilot kick already sends fresh
+  // drafts — running the send queue at the same time risks two senders
+  // grabbing the same queued message (duplicate emails). Discovery first,
+  // then the sweeper drains whatever is left, plus the reply poll.
+  const discoverySettled = await Promise.allSettled([
     campaign ? runDiscovery(workspaceId, campaign.id) : Promise.resolve(null),
+  ]);
+  const [sends, replies] = await Promise.allSettled([
     processSendQueue(workspaceId, { perRunMax: opts.perRunMax, deadlineMs: opts.deadlineMs }),
     pollWorkspaceInbox(workspaceId),
   ]);
+  const discovery = discoverySettled[0];
 
   const d = discovery.status === "fulfilled" ? discovery.value : null;
   const s = sends.status === "fulfilled" ? sends.value : null;

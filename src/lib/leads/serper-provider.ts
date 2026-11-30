@@ -16,6 +16,58 @@ const SIGNAL_PATTERNS: RegExp[] = [
   /\bunder construction\b/i, /\bcoming soon\b/i,
 ];
 
+/**
+ * Aggregators, job boards, directories, and social platforms — these show up
+ * for every "hiring"/"buying signal" query but are NEVER the prospect. The
+ * real business is behind the listing. Scraping them yields the platform's
+ * own support@ address, which is how junk leads like "Co — support@zippia.com"
+ * used to enter the queue.
+ */
+const AGGREGATOR_DOMAINS = new Set([
+  // job boards & recruiting platforms
+  "indeed.com", "linkedin.com", "glassdoor.com", "ziprecruiter.com", "zippia.com",
+  "monster.com", "simplyhired.com", "careerbuilder.com", "craigslist.org",
+  "wellfound.com", "angel.co", "workable.com", "lever.co", "greenhouse.io",
+  "ashbyhq.com", "smartrecruiters.com", "bamboohr.com", "jobvite.com",
+  "dice.com", "upwork.com", "fiverr.com", "jackandjill.ai", "join.com",
+  // directories & review sites
+  "yelp.com", "yellowpages.com", "tripadvisor.com", "bbb.org", "manta.com",
+  "crunchbase.com", "clutch.co", "g2.com", "capterra.com", "trustpilot.com",
+  // social & content platforms
+  "facebook.com", "instagram.com", "twitter.com", "x.com", "youtube.com",
+  "tiktok.com", "reddit.com", "quora.com", "medium.com", "pinterest.com",
+  // generic knowledge / commerce
+  "wikipedia.org", "amazon.com", "ebay.com", "github.com", "forbes.com",
+  "businessinsider.com", "bloomberg.com", "techcrunch.com",
+]);
+
+function isAggregator(domain: string): boolean {
+  const d = domain.toLowerCase();
+  if (AGGREGATOR_DOMAINS.has(d)) return true;
+  // subdomains of blocked platforms (e.g. jobs.lever.co, uk.indeed.com)
+  for (const blocked of AGGREGATOR_DOMAINS) {
+    if (d.endsWith(`.${blocked}`)) return true;
+  }
+  return /^(jobs|careers|careers\.|boards)\./.test(d);
+}
+
+/** Extract a human company name from a SERP title. The old regex cut at ANY
+ *  hyphen — "Technical Co-Founder – X" became "Technical Co". Only strip on
+ *  SPACED separators (" | ", " – ", " - "), else prettify the domain. */
+function companyNameFromTitle(title: string | undefined, domain: string): string {
+  const cleaned = (title ?? "")
+    .split(/\s+[|–—·•]\s+|\s+-\s+/)[0]
+    .trim();
+  if (cleaned.length >= 3 && !/^(home|welcome|jobs|careers)\b/i.test(cleaned)) {
+    return cleaned.slice(0, 80);
+  }
+  // fallback: prettified domain ("acme-plumbing.com" -> "Acme Plumbing")
+  const base = domain.replace(/\.[a-z.]+$/i, "").replace(/[-_]+/g, " ").trim();
+  return base
+    ? base.replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 80)
+    : domain;
+}
+
 function detectSignal(text: string): string | undefined {
   for (const pattern of SIGNAL_PATTERNS) {
     const m = text.match(pattern);
@@ -48,7 +100,9 @@ export class SerperLeadSearchProvider implements LeadSearchProvider {
             "X-API-KEY": env.serperApiKey,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ q: query, num: 10 }),
+          // Serper charges 1 credit per QUERY, not per result — num:30 triples
+          // the candidate pool for the exact same credit cost as num:10.
+          body: JSON.stringify({ q: query, num: 30 }),
           signal: AbortSignal.timeout(15_000),
         });
         if (!res.ok) {
@@ -66,12 +120,10 @@ export class SerperLeadSearchProvider implements LeadSearchProvider {
         if (!r.link) continue;
         const domain = domainFromUrl(r.link);
         if (!domain.includes(".") || candidates.has(domain)) continue;
+        if (isAggregator(domain)) continue; // job boards/directories — never the prospect
         const text = `${r.title ?? ""} — ${r.snippet ?? ""}`;
         candidates.set(domain, {
-          companyName: (r.title ?? domain)
-            .replace(/\s*[-|·].*$/, "")
-            .trim()
-            .slice(0, 80) || domain,
+          companyName: companyNameFromTitle(r.title, domain),
           domain,
           sourceUrl: r.link,
           snippet: truncate(r.snippet ?? r.title ?? "", 280),
