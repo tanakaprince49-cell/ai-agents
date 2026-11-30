@@ -74,6 +74,23 @@ const EXCLUDE_OPERATORS = [
   .map((d) => `-site:${d}`)
   .join(" ");
 
+/**
+ * Repair AI-generated queries that TARGET platforms we exclude
+ * (e.g. "… site:linkedin.com"): a positive site: operator combined with our
+ * -site: exclusion is a logical contradiction that returns ZERO results, and
+ * LinkedIn/Twitter posts never yield contactable business emails anyway.
+ * Strip those clauses and keep the meaningful keywords.
+ */
+function sanitizeQuery(raw: string): string {
+  const cleaned = raw
+    .replace(/site:([a-z0-9.-]+)/gi, (m, dom: string) =>
+      isAggregator(dom.toLowerCase()) ? " " : m,
+    )
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned;
+}
+
 /** Extract a human company name from a SERP title. The old regex cut at ANY
  *  hyphen — "Technical Co-Founder – X" became "Technical Co". Only strip on
  *  SPACED separators (" | ", " – ", " - "), else prettify the domain. */
@@ -118,9 +135,18 @@ export class SerperLeadSearchProvider implements LeadSearchProvider {
     const queryStats: { query: string; raw: number; error?: string }[] = [];
 
     for (const rawQuery of queries) {
-      const query = rawQuery.includes("-site:")
-        ? rawQuery // user already added exclusions — respect them as-is
-        : `${rawQuery} ${EXCLUDE_OPERATORS}`;
+      const sanitized = sanitizeQuery(rawQuery);
+      if (!sanitized) {
+        queryStats.push({
+          query: rawQuery,
+          raw: 0,
+          error: "query only targeted blocked platforms (e.g. site:linkedin.com) — edit it in Campaigns",
+        });
+        continue;
+      }
+      const query = sanitized.includes("-site:")
+        ? sanitized // user already added exclusions — respect them as-is
+        : `${sanitized} ${EXCLUDE_OPERATORS}`;
       let results: SerperOrganicResult[] = [];
       try {
         const res = await fetch("https://google.serper.dev/search", {
