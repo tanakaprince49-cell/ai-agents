@@ -13,6 +13,7 @@ import { truncate } from "@/lib/utils";
 export type DiscoverySummary = {
   provider: string;
   candidatesFound: number;
+  blockedAggregators: number;
   duplicatesSkipped: number;
   noEmailDropped: number;
   scored: number;
@@ -51,6 +52,7 @@ export async function runDiscovery(
     return {
       provider: provider.name,
       candidatesFound: 0,
+      blockedAggregators: 0,
       duplicatesSkipped: 0,
       noEmailDropped: 0,
       scored: 0,
@@ -63,12 +65,23 @@ export async function runDiscovery(
   }
 
   // 1. Search
-  const candidates = await provider.search({
+  const search = await provider.search({
     queries: queries.length ? queries : [`${campaign.niche ?? ""} ${campaign.location ?? ""}`.trim()],
     location: campaign.location ?? "",
     niche: campaign.niche ?? "",
     limit: budget,
   });
+  const candidates = search.candidates;
+  if (search.blockedAggregators > 0) {
+    notes.push(
+      `${search.blockedAggregators} job-board/directory result${search.blockedAggregators === 1 ? "" : "s"} filtered out automatically.`,
+    );
+  }
+  if (candidates.length === 0 && search.rawResults > 0) {
+    notes.push(
+      "Google returned only job boards and directories for these queries — edit the campaign's search queries to target business websites directly (Campaigns → Edit).",
+    );
+  }
 
   // 2. Deduplicate by domain/email per workspace + suppression list
   const [existing, suppressed] = await Promise.all([
@@ -98,6 +111,7 @@ export async function runDiscovery(
     return {
       provider: provider.name,
       candidatesFound: candidates.length,
+      blockedAggregators: search.blockedAggregators,
       duplicatesSkipped,
       noEmailDropped: 0,
       scored: 0,
@@ -256,6 +270,7 @@ export async function runDiscovery(
   return {
     provider: provider.name,
     candidatesFound: candidates.length,
+    blockedAggregators: search.blockedAggregators,
     duplicatesSkipped,
     noEmailDropped,
     scored: withEmail.length,

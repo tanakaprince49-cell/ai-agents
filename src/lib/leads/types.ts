@@ -14,7 +14,15 @@ export type SearchRequest = {
   limit: number;
 };
 
+export type SearchResponse = {
+  candidates: LeadCandidate[];
+  /** Results thrown away because the domain is a job board/directory. */
+  blockedAggregators: number;
+  /** Raw organic results received across all queries. */
+  rawResults: number;
+};
+
 export interface LeadSearchProvider {
   readonly name: string;
-  search(req: SearchRequest): Promise<LeadCandidate[]>;
+  search(req: SearchRequest): Promise<SearchResponse>;
 }

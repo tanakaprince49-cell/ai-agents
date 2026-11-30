@@ -1,5 +1,5 @@
 import { env } from "@/lib/env";
-import type { LeadCandidate, LeadSearchProvider, SearchRequest } from "@/lib/leads/types";
+import type { LeadCandidate, LeadSearchProvider, SearchRequest, SearchResponse } from "@/lib/leads/types";
 import { domainFromUrl, truncate } from "@/lib/utils";
 
 type SerperOrganicResult = {
@@ -51,6 +51,29 @@ function isAggregator(domain: string): boolean {
   return /^(jobs|careers|careers\.|boards)\./.test(d);
 }
 
+/**
+ * Negative site operators appended to every query: Google excludes these
+ * job boards SERVER-SIDE, so the 30 result slots per query come back filled
+ * with real business websites instead of 90 listings we would just discard.
+ * Without this, a "hiring"-signal query returns ~95% job boards.
+ */
+const EXCLUDE_OPERATORS = [
+  "indeed.com",
+  "linkedin.com",
+  "glassdoor.com",
+  "ziprecruiter.com",
+  "zippia.com",
+  "simplyhired.com",
+  "monster.com",
+  "wellfound.com",
+  "workable.com",
+  "lever.co",
+  "greenhouse.io",
+  "craigslist.org",
+]
+  .map((d) => `-site:${d}`)
+  .join(" ");
+
 /** Extract a human company name from a SERP title. The old regex cut at ANY
  *  hyphen — "Technical Co-Founder – X" became "Technical Co". Only strip on
  *  SPACED separators (" | ", " – ", " - "), else prettify the domain. */
@@ -83,15 +106,20 @@ function detectSignal(text: string): string | undefined {
 export class SerperLeadSearchProvider implements LeadSearchProvider {
   readonly name = "serper";
 
-  async search(req: SearchRequest): Promise<LeadCandidate[]> {
+  async search(req: SearchRequest): Promise<SearchResponse> {
     if (!env.serperApiKey) {
       throw new Error("SERPER_API_KEY is not configured — falling back to another provider.");
     }
 
     const candidates = new Map<string, LeadCandidate>();
     const queries = req.queries.slice(0, 3); // hard credit budget: 3 searches per scan
+    let blockedAggregators = 0;
+    let rawResults = 0;
 
-    for (const query of queries) {
+    for (const rawQuery of queries) {
+      const query = rawQuery.includes("-site:")
+        ? rawQuery // user already added exclusions — respect them as-is
+        : `${rawQuery} ${EXCLUDE_OPERATORS}`;
       let results: SerperOrganicResult[] = [];
       try {
         const res = await fetch("https://google.serper.dev/search", {
@@ -111,6 +139,7 @@ export class SerperLeadSearchProvider implements LeadSearchProvider {
         }
         const json = (await res.json()) as { organic?: SerperOrganicResult[] };
         results = json.organic ?? [];
+        rawResults += results.length;
       } catch (err) {
         console.warn(`[serper] query error for "${query}":`, err);
         continue;
@@ -120,7 +149,10 @@ export class SerperLeadSearchProvider implements LeadSearchProvider {
         if (!r.link) continue;
         const domain = domainFromUrl(r.link);
         if (!domain.includes(".") || candidates.has(domain)) continue;
-        if (isAggregator(domain)) continue; // job boards/directories — never the prospect
+        if (isAggregator(domain)) {
+          blockedAggregators++; // backstop — query operators should pre-filter
+          continue;
+        }
         const text = `${r.title ?? ""} — ${r.snippet ?? ""}`;
         candidates.set(domain, {
           companyName: companyNameFromTitle(r.title, domain),
@@ -133,6 +165,10 @@ export class SerperLeadSearchProvider implements LeadSearchProvider {
       if (candidates.size >= req.limit) break;
     }
 
-    return Array.from(candidates.values()).slice(0, req.limit);
+    return {
+      candidates: Array.from(candidates.values()).slice(0, req.limit),
+      blockedAggregators,
+      rawResults,
+    };
   }
 }
