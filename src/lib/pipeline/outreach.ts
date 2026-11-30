@@ -1,6 +1,7 @@
 import { CampaignStatus, MessageDirection, MessageStatus } from "@/lib/enums";
 import { draftEmails } from "@/lib/ai";
 import { transportForProvider, withMailboxConfig } from "@/lib/mail";
+import { isInvalidGrantError } from "@/lib/mail/gmail-transport";
 import { generateMessageId } from "@/lib/mail/mime";
 import { db } from "@/lib/db";
 import {
@@ -210,7 +211,8 @@ export async function processSendQueue(
     // run still fits inside the function time budget.
     const [jitterMinS, jitterMaxS] = perRunMax > 4 ? [4, 10] : [8, 20];
 
-    for (const message of messages) {
+    for (let mi = 0; mi < messages.length; mi++) {
+      const message = messages[mi];
       const lead = message.lead;
       const campaign = message.campaign;
       if (!lead || !campaign) {
@@ -315,6 +317,20 @@ export async function processSendQueue(
         sentThisRun++;
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : String(err);
+        if (isInvalidGrantError(errorMessage)) {
+          // Dead Gmail refresh token — every remaining send through this
+          // mailbox would fail identically. Flip it to ERROR (excluded from
+          // future sends/polls until reconnect), leave this and all remaining
+          // messages QUEUED so they send normally once the user reconnects,
+          // and stop hammering Google for the rest of this run.
+          await db.mailbox.update({ where: { id: mailboxId }, data: { status: "ERROR" } });
+          const remaining = messages.length - mi;
+          summary.skipped += remaining;
+          summary.skippedReasons["Mailbox connection expired — reconnect in Settings"] =
+            (summary.skippedReasons["Mailbox connection expired — reconnect in Settings"] ?? 0) +
+            remaining;
+          break;
+        }
         await db.outreachMessage.update({
           where: { id: message.id },
           data: { status: MessageStatus.FAILED, error: errorMessage.slice(0, 500) },

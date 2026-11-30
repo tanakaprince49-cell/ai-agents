@@ -1,4 +1,5 @@
 import { transportForMailbox } from "@/lib/mail";
+import { isInvalidGrantError } from "@/lib/mail/gmail-transport";
 import { db } from "@/lib/db";
 import { ingestInboundReply } from "@/lib/pipeline/replies";
 
@@ -35,7 +36,19 @@ export async function pollWorkspaceInbox(workspaceId: string): Promise<PollResul
 
       await db.mailbox.update({ where: { id: mailbox.id }, data: { lastPollAt: new Date() } });
     } catch (err) {
-      result.errors.push(`${mailbox.email}: ${err instanceof Error ? err.message : String(err)}`);
+      const msg = err instanceof Error ? err.message : String(err);
+      if (isInvalidGrantError(msg)) {
+        // Dead refresh token (Testing-mode tokens expire after 7 days).
+        // Flip the mailbox out of ACTIVE so polls, sends, and alerts stop
+        // hammering Google with a token that can never work again — the
+        // Settings UI flags it for a one-click reconnect.
+        await db.mailbox.update({ where: { id: mailbox.id }, data: { status: "ERROR" } });
+        result.errors.push(
+          `${mailbox.email}: invalid_grant — Gmail connection expired (Google refreshes test-mode connections every 7 days). Reconnect the mailbox in Settings to resume.`,
+        );
+      } else {
+        result.errors.push(`${mailbox.email}: ${msg}`);
+      }
     }
   }
   return result;

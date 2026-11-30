@@ -6,6 +6,17 @@ import type { MailboxConfig } from "@/lib/mail/types";
 import { buildMime, fromBase64Url, generateMessageId, parseEmailAddress, toBase64Url } from "@/lib/mail/mime";
 import type { InboundReply, MailTransport, SendRequest, SendResult } from "@/lib/mail/types";
 
+/**
+ * True when Google rejected the stored refresh token ("invalid_grant").
+ * While the OAuth consent screen is in Testing mode, Google expires refresh
+ * tokens every 7 days — so this is expected until verification is approved.
+ * The only cure is a fresh user consent (reconnect); no retry can help.
+ */
+export function isInvalidGrantError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return /invalid_?grant|invalid_?token|token has been (expired|revoked)/i.test(msg);
+}
+
 const GMAIL_BASE = "https://gmail.googleapis.com/gmail/v1/users/me";
 
 type GmailHeader = { name: string; value: string };

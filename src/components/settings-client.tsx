@@ -134,15 +134,29 @@ export function MailboxManager({
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-xs font-semibold text-slate-900">{m.label}</p>
                 <Badge tone="emerald">{m.provider === "GMAIL_API" ? "Gmail" : m.provider}</Badge>
-                <Badge tone={m.status === "ACTIVE" ? "emerald" : "amber"}>{m.status}</Badge>
+                <Badge tone={m.status === "ACTIVE" ? "emerald" : m.status === "ERROR" ? "rose" : "amber"}>
+                  {m.status === "ERROR" ? "Connection expired" : m.status}
+                </Badge>
                 {m.isPrimary ? <Badge tone="indigo">Primary</Badge> : null}
               </div>
               <p className="mt-1 truncate font-mono text-[11px] tabular-nums text-slate-500">
                 {m.email} · {m.sentToday}/{m.dailyLimit} today · {m.sentTotal} sent ·{" "}
                 {m.bounceCount} bounces
               </p>
+              {m.status === "ERROR" ? (
+                <p className="mt-1.5 text-[11px] font-medium leading-relaxed text-rose-600">
+                  Google expired this connection (test-mode connections refresh every 7 days).
+                  Reconnect to resume sending and reply detection — queued emails will go out
+                  automatically afterwards.
+                </p>
+              ) : null}
             </div>
             <div className="flex gap-1.5">
+              {m.status === "ERROR" && m.provider === "GMAIL_API" ? (
+                <a href="/api/mailboxes/gmail/start" className="btn-primary !px-2.5 !py-1 text-[11px]">
+                  Reconnect
+                </a>
+              ) : null}
               <button
                 className="btn-secondary !px-2.5 !py-1 text-[11px]"
                 onClick={() => action(m.id, "test")}
@@ -150,7 +164,7 @@ export function MailboxManager({
               >
                 Test
               </button>
-              {m.status === "ACTIVE" ? (
+              {m.status === "ERROR" ? null : m.status === "ACTIVE" ? (
                 <button
                   className="btn-secondary !px-2.5 !py-1 text-[11px]"
                   onClick={() => action(m.id, "pause")}
@@ -902,9 +916,11 @@ export function TestOutreachCard() {
       if ((r.errors?.length ?? 0) > 0) {
         const first = r.errors?.[0] ?? "";
         setNote(
-          /403|401|insufficient|unauthorized/i.test(first)
-            ? `Gmail refused the inbox check (${first.slice(0, 120)}). Fix: disconnect and reconnect your sending mailbox below so it re-grants read access.`
-            : `Inbox check hit an error: ${first.slice(0, 140)}`,
+          /invalid_?grant|invalid_?token/i.test(first)
+            ? "Your Gmail connection expired — while gdeck is in Google's testing mode, Google expires mailbox connections every 7 days. Fix: remove and reconnect your mailbox below (one click), then check again."
+            : /403|401|insufficient|unauthorized/i.test(first)
+              ? `Gmail refused the inbox check (${first.slice(0, 120)}). Fix: disconnect and reconnect your sending mailbox below so it re-grants read access.`
+              : `Inbox check hit an error: ${first.slice(0, 140)}`,
         );
       } else if ((r.mailboxesPolled ?? 0) === 0) {
         setNote("No active mailbox to check — connect Gmail below first.");
