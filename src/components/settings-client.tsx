@@ -853,7 +853,7 @@ export function PlanCard({
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="font-display text-base font-semibold text-slate-900">Plan &amp; Quota</h2>
         <Badge tone={isStarter ? "indigo" : "slate"}>
-          {isStarter ? "Starter · $29/mo" : "Free Trial"}
+          {isStarter ? "Starter · $20/mo" : "Free Trial"}
         </Badge>
       </div>
       <p className="font-mono text-xs tabular-nums text-slate-600">
@@ -864,7 +864,7 @@ export function PlanCard({
         <div className="glass-tint mt-4 rounded-xl p-4">
           <div className="flex items-baseline justify-between">
             <p className="font-display text-sm font-bold text-slate-900">Starter Growth Plan</p>
-            <span className="font-display text-base font-bold text-blue-600">$29/mo</span>
+            <span className="font-display text-base font-bold text-blue-600">$20/mo</span>
           </div>
           <ul className="mt-2.5 space-y-1.5 text-xs text-slate-700">
             <li className="flex items-center gap-2">
