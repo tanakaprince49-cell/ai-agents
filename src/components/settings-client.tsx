@@ -109,6 +109,12 @@ export function MailboxManager({
           <p className="mt-0.5 text-xs text-slate-600">
             One click — gdeck sends outreach and watches for replies from this inbox.
           </p>
+          <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">
+            If Google shows an &ldquo;app not verified&rdquo; notice, click{" "}
+            <span className="font-semibold text-slate-600">Advanced</span> →{" "}
+            <span className="font-semibold text-slate-600">Go to gdeck</span> — verification
+            is in progress with Google.
+          </p>
         </div>
         {googleConfigured ? (
           <a href="/api/mailboxes/gmail/start" className="btn-primary text-xs">

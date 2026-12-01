@@ -71,6 +71,14 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
           )}
 
           {error ? <p className="text-xs leading-relaxed text-rose-600">{error}</p> : null}
+
+          <p className="rounded-xl border border-blue-100 bg-blue-50/60 px-3.5 py-3 text-[11px] leading-relaxed text-slate-600">
+            <span className="font-semibold text-slate-700">New here?</span> Google may show an
+            &ldquo;app not verified&rdquo; notice — gdeck is in Google&rsquo;s verification
+            process. Just click <span className="font-semibold">Advanced</span> →{" "}
+            <span className="font-semibold">Go to gdeck</span> to continue. Your sign-in is
+            secured by Google OAuth either way.
+          </p>
         </div>
 
         <p className="mt-4 text-center text-[11px] leading-relaxed text-slate-500">
