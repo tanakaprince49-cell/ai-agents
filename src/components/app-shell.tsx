@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { ensureDefaultWorkspace, getWorkspaceSettings } from "@/lib/workspace";
 import { env } from "@/lib/env";
 import { authGateEnabled } from "@/lib/session";
-import { LiquidOrbBackdrop } from "@/components/motion-primitives";
+import { LiquidOrbBackdrop } from "@/components/liquid-orb-backdrop";
 import { SidebarNav } from "@/components/sidebar-nav";
 
 export default async function AppShell({
