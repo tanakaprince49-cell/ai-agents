@@ -11,6 +11,16 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const origin = process.env.APP_URL || new URL(req.url).origin;
 
+  // Private-beta access gate: the product is locked behind an access code
+  // (landing page stays public). Override the default via ACCESS_CODE env.
+  const expectedCode = process.env.ACCESS_CODE || "tanaka";
+  const providedCode = new URL(req.url).searchParams.get("code") ?? "";
+  if (providedCode !== expectedCode) {
+    return NextResponse.redirect(
+      `${origin}/login?error=${encodeURIComponent("Invalid access code — gdeck is in private beta. Ask us for a code to get in.")}`,
+    );
+  }
+
   if (!googleAuthConfigured()) {
     return NextResponse.redirect(`${origin}/login?error=${encodeURIComponent("Google sign-in is not configured (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET missing)")}`);
   }

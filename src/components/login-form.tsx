@@ -6,6 +6,7 @@ import { CoolBlueWindBackdrop, EASE_LIQUID } from "@/components/motion-primitive
 
 export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
   const [error, setError] = useState<string | null>(null);
+  const [code, setCode] = useState("");
 
   useEffect(() => {
     const err = new URLSearchParams(window.location.search).get("error");
@@ -36,11 +37,32 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
 
         <div className="card space-y-4 p-6">
           {googleEnabled ? (
-            <a
-              href="/api/auth/google/start"
-              className="btn-secondary w-full !py-2.5"
-              aria-label="Sign in with Google"
-            >
+            <>
+              <div>
+                <label className="label" htmlFor="access-code">
+                  Access code
+                </label>
+                <input
+                  id="access-code"
+                  className="input"
+                  type="password"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  placeholder="Private beta — enter your code"
+                  autoComplete="off"
+                />
+              </div>
+              <a
+                href={`/api/auth/google/start?code=${encodeURIComponent(code)}`}
+                className="btn-secondary w-full !py-2.5"
+                aria-label="Sign in with Google"
+                onClick={(e) => {
+                  if (!code.trim()) {
+                    e.preventDefault();
+                    setError("Enter your access code first — gdeck is in private beta.");
+                  }
+                }}
+              >
               <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
                 <path
                   fill="#4285F4"
@@ -61,6 +83,7 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
               </svg>
               Continue with Google
             </a>
+            </>
           ) : (
             <p className="text-xs leading-relaxed text-slate-600">
               Google sign-in is not configured yet. Set{" "}
